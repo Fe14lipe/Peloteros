@@ -75,9 +75,27 @@
     const j = d.jugador, s = d.sim, r = d.recomendacion, pv = d.privado;
     const ev = s?.evaluacion;
     $('ficha').innerHTML = `
-      <h2>${j.logo ? `<img src="${esc(j.logo)}" alt="" width="28" height="28" style="vertical-align:middle"> ` : ''}${esc(j.nombre)}${j.cantera ? ` <span class="t" title="Juvenil inventado por el simulador">Cantera ficticia ${'★'.repeat(j.cantera.estrellas)}${'☆'.repeat(5 - j.cantera.estrellas)} · media ${j.cantera.media}</span>` : ''}</h2>
-      <p>${esc(j.equipo)} · ${esc(POS[j.posicion] || j.posicion)} · ${j.edad != null ? `${j.edad} años` : sin('Edad desconocida')}
-        ${pv.proceso ? ` · <span class="t">${ESTADO[pv.proceso.estado]}</span>` : ''}</p>
+      <div class="perfil-jugador">
+        <div class="perfil-retrato" role="img" aria-label="Fotografía no disponible">
+          <span class="perfil-iniciales" aria-hidden="true">${esc(j.nombre.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase())}</span>
+          <span class="perfil-foto-leyenda">Fotografía no disponible</span>
+        </div>
+        <div class="perfil-contenido">
+          <div class="perfil-etiqueta">INFORME DEL JUGADOR <span>· PELOTEROS SCOUTING</span></div>
+          <div class="perfil-identidad">
+            <div><p class="perfil-posicion">${esc(POS[j.posicion] || j.posicion)}</p><h2>${esc(j.nombre)}</h2>
+              <p class="perfil-equipo">${j.logo ? `<img src="${esc(j.logo)}" alt="Escudo de ${esc(j.equipo)}">` : ''}${esc(j.equipo)} · ${j.edad != null ? `${n(j.edad)} años` : sin('Edad desconocida')}</p></div>
+            <div class="perfil-indice" title="${esc(ev?.indice != null ? 'Calculado con actuaciones simuladas' : ev?.motivo_estado || 'Sin evaluación: faltan datos')}"><strong>${ev?.indice != null ? n(ev.indice) : '—'}</strong><span>Índice de promesa</span><span class="demo">simulado</span></div>
+          </div>
+          ${j.cantera ? `<p><span class="t" title="Juvenil inventado por el simulador">Cantera ficticia ${'★'.repeat(j.cantera.estrellas)}${'☆'.repeat(5 - j.cantera.estrellas)} · media ${n(j.cantera.media)}</span></p>` : ''}
+          ${pv.proceso ? `<p><span class="t">${esc(ESTADO[pv.proceso.estado] || pv.proceso.estado)}</span></p>` : ''}
+          <p class="perfil-titulo-metricas">${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span></p>
+          <div class="perfil-metricas" aria-label="Estadísticas de la temporada simulada">
+            ${[['Partidos', s?.estadisticas?.pj], ['Minutos', s?.estadisticas?.minutos], ['Goles', s?.estadisticas?.goles], ['Asistencias', s?.estadisticas?.asistencias], ['Amarillas', s?.estadisticas?.amarillas], ['Rojas', s?.estadisticas?.rojas]].map(([label, valor]) => `<div><span>${label}</span><strong>${valor == null ? '—' : n(valor)}</strong></div>`).join('')}
+          </div>
+          <p class="perfil-fuente">${s?.estadisticas ? 'Estadísticas generadas en la temporada simulada.' : 'Sin estadísticas simuladas disponibles.'} Los datos desconocidos se indican con —.</p>
+        </div>
+      </div>
       <div class="dos">
         <div>
           <h3>${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span></h3>
