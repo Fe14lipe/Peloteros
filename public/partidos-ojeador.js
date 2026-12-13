@@ -27,8 +27,8 @@
   }
 
   function sim(s) {
-    const pinta = (j) => (p) => fila({ ...p, sim: true, cuando: `Temporada ${s.anio} · Jornada ${j.jornada} · ${j.fecha} · sin cancha asignada`,
-      acciones: [`<a class="btn" href="${esc(p.demo)}">Referencia de demostración</a>`, '<span class="nota">Sin transmisión real</span>',
+    const pinta = (j) => (p) => fila({ ...p, sim: true, cuando: `Temporada ${s.anio} · Jornada ${j.jornada} · ${j.fecha} · ${p.cancha ? `${p.cancha} (estadio simulado)` : 'sin cancha asignada'}`,
+      acciones: [p.ubicacion_url ? `<a class="btn" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : '', `<a class="btn" href="${esc(p.demo)}">Referencia de demostración</a>`, '<span class="nota">Sin transmisión real</span>',
         p.marcador ? `<a class="linea" href="/torneo#sim/partido/${j.jornada}/${p.indice}">Resumen y jugadores</a>` : ''].join('') });
     const ult = s.calendario.find((j) => j.jornada === s.jornada), prox = s.calendario.find((j) => j.jornada === s.jornada + 1);
     return `<p class="nota">${esc(s.etiqueta)}</p>

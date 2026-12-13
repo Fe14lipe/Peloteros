@@ -11,7 +11,8 @@ const cruce = { id: 3, local_id: 2, visita_id: 4, goles_local: 1, goles_visita: 
 require.cache[require.resolve('../models/publico')] = { exports: { totales: async () => [total], partido: async () => cruce,
   participaciones: async () => [{ equipo_id: 2, nombre: 'Ficticio Uno', jugador_id: 1, goles: 1, amarillas: 0, rojas: 0, codigo: 417 }], jugador: async () => fila, equipo: async () => ({ id: 2, nombre: 'Equipo' }), plantilla: async () => [fila] } };
 const mundo = simularTemporada(crearMundo({ semilla: 'prueba' }));
-require.cache[require.resolve('../models/simulacion')] = { exports: { anioDe: (t) => 2026 + t, cargar: async () => ({ id: 1, temporada: 1, jornada: mundo.jornadaActual, mundo }) } };
+require.cache[require.resolve('../models/simulacion')] = { exports: { anioDe: (t) => 2026 + t, cargar: async () => ({ id: 1, temporada: 1, jornada: mundo.jornadaActual, mundo }),
+  estadios: async () => new Map(), estadioDe: () => ({ cancha: null, ubicacion_url: null, cancha_simulada: false }) } };
 const P = require('../controllers/publico');
 
 const respuesta = async (fn, params = {}) => { let cuerpo; await fn({ params }, { json: (d) => { cuerpo = d; }, status() { return this; } }); return cuerpo; };

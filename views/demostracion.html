@@ -34,6 +34,7 @@
   caja.innerHTML = `<h1 style="margin-top:0;font-size:20px">Temporada simulada ${d.anio} · Jornada ${d.jornada}</h1>
     <p class="nota">${esc(d.fecha)} · Temporada ${d.temporada}${d.cerrada ? ' (cerrada)' : ''} · <span style="color:var(--aviso)">Simulado</span></p>
     <div class="cruce">${lado(d.local)}<span class="marcador">${d.marcador ? `${d.marcador[0]} - ${d.marcador[1]}` : 'vs'}</span>${lado(d.visita)}</div>
+    ${d.cancha ? `<p>${esc(d.cancha)} <span class="nota">(estadio asignado por la simulación)</span>${d.ubicacion_url ? ` · <a href="${esc(d.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : ''}</p>` : ''}
     <div class="pantalla"><p>Sin transmisión: el resultado ${d.marcador ? 'lo generó' : 'lo generará'} el simulador de Peloteros.</p></div>
     <p class="nota" style="margin-top:12px">${esc(d.etiqueta)}</p>
     ${d.ficha ? `<p><a class="btn" href="${esc(d.ficha)}">Ver resumen del partido</a></p>` : ''}`;

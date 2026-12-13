@@ -218,7 +218,7 @@
       };
       return cabecera('Canchas', '<button class="btn" data-accion="nueva">+ Agregar cancha</button>')
         + caja('', tabla([['Cancha'], ['Descripción'], ['Ubicación'], ['Partidos', 1], ['Estado'], ['']], lista.map((c) => [esc(c.nombre), esc(c.descripcion ?? '—'),
-          c.ubicacion_url ? `<a href="${esc(c.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : '<span class="nota">Ubicación no disponible</span>', c.partidos,
+          c.ubicacion_url ? `<a href="${esc(c.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : '<span class="nota">Ubicación no disponible</span>', `${c.partidos} reales${c.simulados ? `<br><span class="nota">${c.simulados} simulados (${c.temporada_sim})</span>` : ''}`,
           c.archivada ? '<span class="etiqueta no">Archivada</span>' : '<span class="etiqueta ok">Activa</span>',
           `<button class="btn btn-2" data-accion="editar" data-id="${c.id}">Editar</button> <button class="btn ${c.archivada ? 'btn-2' : 'btn-peligro'}" data-accion="archivar" data-id="${c.id}">${c.archivada ? 'Reactivar' : 'Archivar'}</button>`]), 'No hay canchas registradas.'));
     },

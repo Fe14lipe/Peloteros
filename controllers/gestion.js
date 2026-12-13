@@ -291,7 +291,7 @@ exports.partidoSim = async (req, res) => {
   const p = m.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
   const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
   res.json({
-    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : 'pendiente',
+    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : 'pendiente', ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
     etiqueta: 'Partido simulado: resultado y eventos generados, no oficiales.',
     marcador: p ? [p.goles_local, p.goles_visita] : null,
     eventos: p ? p.eventos.map((ev) => ({ minuto: ev.minuto, tipo: ev.tipo, equipo: equipo.get(ev.equipo)?.nombre ?? null,

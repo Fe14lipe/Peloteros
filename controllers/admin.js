@@ -75,7 +75,12 @@ function validarCancha(b) {
   }
   return { d };
 }
-exports.canchas = async (req, res) => res.json(await Admin.canchas());
+exports.canchas = async (req, res) => {
+  const [lista, e] = await Promise.all([Admin.canchas(), Sim.cargar()]);
+  const estadios = await Sim.estadios(e.mundo), sim = new Map();
+  for (const j of e.mundo.calendario) for (const p of j.partidos) { const c = estadios.get(p.local); if (c) sim.set(c.id, (sim.get(c.id) ?? 0) + 1); }
+  res.json(lista.map((c) => ({ ...c, simulados: sim.get(c.id) ?? 0, temporada_sim: Sim.anioDe(e.temporada) })));
+};
 exports.crearCancha = async (req, res) => {
   const { d, error } = validarCancha(req.body);
   if (error) return res.status(400).json({ error });

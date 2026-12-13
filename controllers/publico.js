@@ -61,6 +61,7 @@ exports.simulacion = async (req, res) => {
   const logo = new Map(m.equipos.map((x) => [x.id, x.logo ?? null]));
   const jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
   const hoySim = m.calendario[Math.max(0, e.jornada - 1)]?.fecha ?? m.fechaInicio;
+  const estadios = await Sim.estadios(m);
   res.json({
     ...base, temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: m.calendario.length,
     equipos: m.equipos.map(({ id, nombre, logo: l }) => ({ id, nombre, logo: l ?? null, jugadores: m.jugadores.filter((j) => j.equipo_id === id).length })),
@@ -69,7 +70,7 @@ exports.simulacion = async (req, res) => {
     estado: e.jornada === 0 ? 'Por empezar' : e.jornada >= m.calendario.length ? 'Terminada' : 'En curso',
     calendario: m.calendario.map((j) => ({ jornada: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => {
       const r = jugado.get(`${j.numero}|${p.local}`);
-      return { indice: i, local_id: p.local, visita_id: p.visita, local: equipo.get(p.local), visita: equipo.get(p.visita), local_logo: logo.get(p.local), visita_logo: logo.get(p.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, demo: demo(e.temporada, j.numero, i) };
+      return { indice: i, local_id: p.local, visita_id: p.visita, local: equipo.get(p.local), visita: equipo.get(p.visita), local_logo: logo.get(p.local), visita_logo: logo.get(p.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, demo: demo(e.temporada, j.numero, i), ...Sim.estadioDe(estadios, p.local) };
     }) })),
     clasificacion: resumen(m).clasificacion.map((t) => ({ ...t, logo: logo.get(t.equipo_id) })),
     estadisticas: m.jugadores.map((j) => {
@@ -104,7 +105,7 @@ exports.partido = async (req, res) => {
   const nombre = new Map(e.mundo.jugadores.map((j) => [j.id, j.nombre]));
   res.json({
     etiqueta: config.etiquetaSimulado, temporada: e.temporada, anio: Sim.anioDe(e.temporada), demo: demo(e.temporada, jornada, indice), jornada, fecha: p.fecha, local: equipo.get(p.local), visita: equipo.get(p.visita), marcador: [p.goles_local, p.goles_visita],
-    local_logo: logo.get(p.local), visita_logo: logo.get(p.visita),
+    local_logo: logo.get(p.local), visita_logo: logo.get(p.visita), ...Sim.estadioDe(await Sim.estadios(e.mundo), p.local),
     eventos: p.eventos.map((ev) => ({ minuto: ev.minuto, tipo: ev.tipo, equipo: equipo.get(ev.equipo), logo: logo.get(ev.equipo), jugador_id: ev.jugador ?? ev.sale,
       jugador: nombre.get(ev.jugador ?? ev.sale), asistente: nombre.get(ev.asistente) ?? null, entra: nombre.get(ev.entra) ?? null })),
     participaciones: p.participaciones.map((x) => ({ equipo: equipo.get(x.equipo_id), logo: logo.get(x.equipo_id), jugador_id: x.jugador_id, jugador: nombre.get(x.jugador_id), titular: x.titular, minutos: x.minutos,
@@ -122,6 +123,6 @@ exports.demostracion = async (req, res) => {
   const r = m.partidos.find((x) => x.jornada === j && x.local === cruce.local);
   const lado = (id) => ({ nombre: eq.get(id)?.nombre ?? '—', logo: eq.get(id)?.logo ?? null });
   res.json({ etiqueta: config.etiquetaSimulado, temporada: t, anio: temp.anio, cerrada: temp.cerrada, jornada: j, fecha: m.calendario[j - 1].fecha,
-    local: lado(cruce.local), visita: lado(cruce.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, ruta: demo(t, j, i),
+    local: lado(cruce.local), visita: lado(cruce.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, ruta: demo(t, j, i), ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
     ficha: r && t === (await Sim.cargar()).temporada ? `/torneo#sim/partido/${j}/${i}` : null });
 };

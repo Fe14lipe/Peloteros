@@ -83,7 +83,7 @@
   };
   const grupos = (lista) => lista.map((g) => `<h3 class="fecha-titulo">${esc(g.titulo)}</h3><div class="rejilla">${g.partidos.map(partido).join('')}</div>`).join('');
   const jornadas = (lista) => grupos(lista.map((j) => ({ titulo: `Jornada ${j.jornada} · ${j.fecha}`, partidos: j.partidos.map((p) => ({ ...p,
-    href: p.marcador ? `sim/partido/${j.jornada}/${p.indice}` : null, pie: p.marcador ? 'Finalizado · ver ficha' : 'Por jugar' })) })));
+    href: p.marcador ? `sim/partido/${j.jornada}/${p.indice}` : null, pie: esc([p.marcador ? 'Finalizado · ver ficha' : 'Por jugar', p.cancha].filter(Boolean).join(' · ')) })) })));
   // Partidos reales agrupados por etapa y fecha, en el orden recibido
   const porFecha = (lista) => {
     const mapa = new Map();
@@ -238,7 +238,7 @@
       const quien = (id, n) => (id ? `<a href="#sim/jugador/${id}">${esc(n)}</a>` : esc(n));
       return { titulo: `${p.local} ${p.marcador[0]} - ${p.marcador[1]} ${p.visita}`, padre: ['sim/resultados', 'Resultados'], html:
         caja('', partido({ ...p, pie: `Temporada ${p.anio} · Jornada ${p.jornada} · ${esc(p.fecha)}` }))
-        + caja('Cancha y transmisión <span class="etiqueta-sim">Simulado</span>', `<div class="acciones-partido"><a class="btn btn-2" href="${esc(p.demo)}">Referencia de demostración</a><span class="nota">Partido simulado: sin cancha asignada y sin transmisión real.</span></div>`)
+        + caja('Cancha y transmisión <span class="etiqueta-sim">Simulado</span>', `<div class="acciones-partido">${p.ubicacion_url ? `<a class="btn btn-2" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación · ${esc(p.cancha)}</a>` : ''}<a class="btn btn-2" href="${esc(p.demo)}">Referencia de demostración</a><span class="nota">${p.cancha ? `Estadio asignado por la simulación (${esc(p.cancha)}), no por la liga.` : 'Sin cancha asignada.'} Sin transmisión real.</span></div>`)
         + caja('Sucesos', tabla([['Min.', N], ['Suceso'], ['Jugador'], ['Equipo']], p.eventos.map((e) => [e.minuto, TIPO[e.tipo] ?? esc(e.tipo), `${quien(e.jugador_id, e.jugador)}${e.asistente ? ` (asiste ${esc(e.asistente)})` : ''}${e.entra ? ` → ${esc(e.entra)}` : ''}`, equipo(e.equipo, e.logo)])))
         + caja('Participaciones', tabla([['Jugador'], ['Equipo'], ['Min.', N], ['Goles', N], ['Asist.', O], ['TA', O], ['TR', O]], p.participaciones.map((x) => [`${quien(x.jugador_id, x.jugador)}${x.titular ? '' : ' <span class="nota">(suplente)</span>'}`, equipo(x.equipo, x.logo), x.minutos, x.goles, x.asistencias, x.amarillas, x.rojas]))) };
     },

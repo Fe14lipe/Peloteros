@@ -295,6 +295,16 @@ exports.cantera = async (conPotencial = false) => {
   }).sort((a, b) => (b.media ?? 0) - (a.media ?? 0) || b.estrellas - a.estrellas);
 };
 
+// Estadio SIMULADO: cada equipo juega de local en una de las canchas activas con ubicación, repartidas en orden fijo
+// (equipo n.º i → cancha i mod n). Es un dato del escenario, no de la liga real; los partidos reales no cambian.
+// ponytail: se calcula con las canchas actuales; si se archiva o agrega una, el reparto cambia también en temporadas pasadas.
+exports.estadios = async (m) => {
+  const c = (await db.query('SELECT id, nombre, ubicacion_url FROM canchas WHERE NOT archivada AND ubicacion_url IS NOT NULL ORDER BY id')).rows;
+  return new Map(c.length ? m.equipos.map((e, i) => [e.id, c[i % c.length]]) : []);
+};
+const sinEstadio = { nombre: null, ubicacion_url: null };
+exports.estadioDe = (estadios, localId) => { const c = estadios.get(localId) ?? sinEstadio; return { cancha: c.nombre, ubicacion_url: c.ubicacion_url, cancha_simulada: Boolean(c.nombre) }; };
+
 exports.temporadas = async () => (await db.query(
   `SELECT t.id, t.temporada, t.jornadas, t.campeon, t.promesa_id, t.promesa, t.promesa_detalle, t.criterio, t.motivo_vacante, t.cerrada_en
    FROM sim_temporadas t JOIN sim_escenarios e ON e.id = t.escenario_id AND NOT e.archivado ORDER BY t.temporada DESC`)).rows;
