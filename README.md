@@ -164,7 +164,19 @@ npm run migrate
 npm start
 ```
 
-6. Abrir <http://localhost:3000> en el navegador. Sin sesión, te redirige al login.
+6. `npm start` abre los tres paneles y los muestra en la terminal:
+
+   | Panel | Dirección local |
+   |---|---|
+   | Portal público / jugadores | <http://localhost:3000> |
+   | Panel del ojeador | <http://localhost:3001> (sin sesión → su acceso) |
+   | Panel del administrador | <http://localhost:3002> (sin sesión → `/admin/login`) |
+
+   - Es un solo proceso con una sola base de datos.
+   - Los puertos solo ordenan la navegación; los permisos los decide el servidor en cada petición.
+   - Un enlace a otro panel lleva a su puerto: por ejemplo, `/admin` desde el portal va a 3002 y `/torneo` desde el ojeador va a 3000.
+   - Para cambiar los puertos, usa `PORT`, `PORT_OJEADOR` y `PORT_ADMIN` en `.env`. Con `PANELES=0` todo queda en un solo puerto, como en Render.
+   - Si un puerto está ocupado, no arranca ninguno y la terminal explica cómo liberarlo. Ctrl+C cierra los tres.
 
 > El archivo `.env` está en `.gitignore` y nunca se sube al repositorio.
 
@@ -177,7 +189,7 @@ npm start
    - Build Command: `npm install`
    - Start Command: `npm start`
    - Variables de entorno: `NODE_ENV=production`, `DATABASE_URL` (la de Render; se prefiere la *Internal Database URL*), `ADMIN_USER`, `ADMIN_PASSWORD_HASH` y `SESSION_SECRET`.
-5. Al terminar el deploy, abrir la URL `https://<tu-servicio>.onrender.com`.
+5. Al terminar el deploy, abrir la URL `https://<tu-servicio>.onrender.com`. Render expone un solo puerto: en producción (`NODE_ENV=production` o la variable `RENDER`) los tres paneles comparten esa dirección (`/torneo`, `/ojeador`, `/admin`).
 
 > En el plan gratuito el servicio se duerme tras unos minutos sin uso y la primera visita tarda en responder.
 
@@ -197,6 +209,8 @@ npm start
 | Administración | `/admin`, `/admin/gestion`, `/admin/cuentas` | `/admin/login` (`POST /api/login` o `POST /api/admin/auth/login`) | `peloteros.admin` |
 
 - Cada sesión tiene su cookie y su almacén (`server.js`): iniciar o cerrar una no toca la otra, y cada inicio de sesión regenera su id.
+  Los puertos de `localhost` no aíslan cookies: el navegador envía las dos a los tres puertos, y la separación la da el nombre de cada cookie.
+  Contra CSRF, cada puerto solo acepta cambios desde su propio origen.
   La ruta decide qué sesión se usa (`/admin…`, `/api/admin…` y la API antigua del panel); la autorización por rol se sigue comprobando en cada endpoint.
 - El acceso del portal no admite cuentas de administrador y el de administración solo las admite.
 - Sin sesión, el portal es público. Con un ojeador aprobado añade su tema de club, novedades, «Mi scouting» y, en cada perfil de jugador,

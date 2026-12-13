@@ -40,6 +40,29 @@ app.use((req, res, next) => {
 
 app.use(require('./middleware/vigencia'));
 
+// --- Tres paneles en local, cada uno en su puerto: portal público (PORT), ojeador (PORT+1) y administración (PORT+2) ---
+// Es UN solo proceso con una sola base y un solo almacén de sesiones: los puertos solo ordenan la navegación.
+// Los permisos siguen en cada endpoint y las sesiones siguen separadas por nombre de cookie (los puertos de localhost
+// no aíslan cookies). En Render (un único puerto público) se desactiva y todo sigue en una dirección.
+const PANELES = prod || process.env.RENDER || process.env.PANELES === '0' ? null : {
+  publico: Number(PORT), ojeador: Number(process.env.PORT_OJEADOR || Number(PORT) + 1), admin: Number(process.env.PORT_ADMIN || Number(PORT) + 2) };
+const panelDeRuta = (p) => (/^\/admin(\/|$)/.test(p) ? 'admin'
+  : /^\/(ojeador(\/|$)|verificacion$|recuperar$|restablecer$|verificar$)/.test(p) ? 'ojeador'
+    : /^\/(inicio$|torneo$|demostracion\/|transmision\/|terminos$|futbolista)/.test(p) ? 'publico' : null); // null: API y archivos, en cualquier puerto
+if (PANELES) {
+  const porPuerto = new Map(Object.entries(PANELES).map(([k, v]) => [v, k]));
+  const INICIO = { ojeador: '/ojeador', admin: '/admin' };
+  app.use((req, res, next) => {
+    const aqui = porPuerto.get(req.socket.localPort);
+    if (!aqui || !['GET', 'HEAD'].includes(req.method)) return next();
+    // cada dirección abre su espacio: la bienvenida pública, o el panel (que envía a su acceso si no hay sesión)
+    if (req.path === '/') return aqui === 'publico' ? res.sendFile(path.join(__dirname, 'views', 'bienvenida.html')) : res.redirect(INICIO[aqui]);
+    const destino = panelDeRuta(req.path);
+    if (destino && destino !== aqui) return res.redirect(`${req.protocol}://${req.hostname}:${PANELES[destino]}${req.originalUrl}`);
+    next();
+  });
+}
+
 // Avisos en vivo: el portal se suscribe y, cuando la administración confirma un cambio, vuelve a consultar los datos
 const Eventos = require('./services/eventos');
 app.get('/api/eventos', Eventos.suscribir);
@@ -141,4 +164,29 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   res.status(err.type === 'entity.parse.failed' ? 400 : 500).json({ error: err.type === 'entity.parse.failed' ? 'JSON inválido' : 'Error del servidor' });
 });
 
-app.listen(PORT, () => console.log(`Servidor en http://localhost:${PORT}`));
+// Arranque: todos los puertos o ninguno. Si uno está ocupado se cierran los demás y se explica cómo liberarlo.
+const servidores = [];
+const cerrar = (codigo) => { for (const s of servidores) s.close(); process.exit(codigo); };
+const escuchar = (puerto) => new Promise((ok, mal) => {
+  const s = app.listen(puerto); servidores.push(s);
+  s.once('listening', ok); s.once('error', (e) => mal(Object.assign(e, { puerto })));
+});
+const lista = PANELES ? [['Portal público / jugadores', PANELES.publico], ['Panel del ojeador', PANELES.ojeador], ['Panel del administrador', PANELES.admin]]
+  : [['Servidor', Number(PORT)]];
+if (new Set(lista.map(([, p]) => p)).size !== lista.length) { console.error('PORT, PORT_OJEADOR y PORT_ADMIN deben ser distintos'); process.exit(1); }
+Promise.all(lista.map(([, p]) => escuchar(p))).then(() => {
+  console.log('Peloteros en marcha (Ctrl+C para detener):');
+  for (const [nombre, p] of lista) console.log(`  ${nombre.padEnd(28)} http://localhost:${p}`);
+}).catch((e) => {
+  const nombre = lista.find(([, p]) => p === e.puerto)?.[0] ?? 'Servidor';
+  if (e.code === 'EADDRINUSE') {
+    console.error(`\nEl puerto ${e.puerto} (${nombre}) ya está en uso: ¿hay otro "npm start" abierto?`);
+    console.error('Detenlo con Ctrl+C en su terminal o, en PowerShell, busca y detén el proceso:');
+    console.error(`  Get-NetTCPConnection -LocalPort ${e.puerto} | Select-Object OwningProcess`);
+    console.error('  Stop-Process -Id <OwningProcess>');
+    console.error('O usa otros puertos con PORT, PORT_OJEADOR y PORT_ADMIN en .env.\n');
+  } else console.error(`No se pudo abrir el puerto ${e.puerto} (${nombre}):`, e.message);
+  cerrar(1); // no deja servidores a medias
+});
+process.on('SIGINT', () => cerrar(0));
+process.on('SIGTERM', () => cerrar(0));

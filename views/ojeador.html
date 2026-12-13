@@ -398,7 +398,7 @@
 
   async function api(url, opts, errEl) {
     const res = await fetch(url, opts);
-    if (res.status === 401) { location.href = '/'; throw new Error('401'); }
+    if (res.status === 401) { location.href = '/ojeador/acceso'; throw new Error('401'); }
     const data = await res.json();
     if (!res.ok) { if (errEl) errEl.textContent = data.campos ? `${data.error}: ${Object.values(data.campos).join(' · ')}` : data.error; throw new Error(data.error); }
     if (errEl) errEl.textContent = '';
@@ -577,7 +577,7 @@
     try { await api('/api/ojeador/preferencias', { method: 'PUT', headers: J, body: JSON.stringify({ posiciones, edadMin: $('pMin').value, edadMax: $('pMax').value, zona: $('pZona').value }) }, $('errPref')); $('errPref').innerHTML = '<span class="ok">Preferencias guardadas</span>'; if (verificado) await Promise.all([window.cargarSimulacion(), window.cargarGestion()]); }
     catch { /* el error ya se muestra */ }
   });
-  $('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/'; });
+  $('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/inicio'; });
 
   (async () => {
     await cargarPerfil();

@@ -11,6 +11,7 @@ const rolDe = (s) => (s?.user ? 'admin' : s?.rol);
 const inicio = (s) => (s?.uid && s.correoOk === false ? '/verificacion' : PANEL[rolDe(s)]);
 
 router.get('/', (req, res) => (inicio(req.session) ? res.redirect(inicio(req.session)) : vista(res, 'bienvenida.html')));
+router.get('/inicio', (req, res) => vista(res, 'bienvenida.html')); // bienvenida pública aunque haya sesión (puerto del portal)
 router.get(['/login.html', '/index.html'], (req, res) => res.redirect('/'));
 
 router.get('/torneo', (req, res) => vista(res, 'torneo.html')); // público, con o sin sesión

@@ -10,7 +10,7 @@
 </head>
 <body>
 <main class="centrado"><div class="tarjeta">
-  <a class="marca" href="/">PELOTEROS</a>
+  <a class="marca" href="/inicio">PELOTEROS</a>
   <h1>Revisa tu correo</h1>
   <p class="sub">Enviamos un enlace a <strong id="correo">tu correo</strong>. Ábrelo para activar tu cuenta.</p>
   <form id="form">
@@ -26,7 +26,7 @@
   fetch('/api/auth/me').then((r) => r.json()).then((u) => { if (u.email) document.getElementById('correo').textContent = u.email; });
   Formularios.enviar(form, () => '/api/auth/reenviar', () => ({}), (d) => { msj.classList.add('ok'); msj.textContent = d.mensaje; });
   document.getElementById('revisar').addEventListener('click', () => location.reload()); // el servidor redirige si ya está verificado
-  document.getElementById('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/'; });
+  document.getElementById('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/inicio'; });
 </script>
 </body>
 </html>
