@@ -8,7 +8,10 @@
   <link rel="stylesheet" href="/tema.css">
   <style>
     .portada { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 32px; padding: 20px clamp(16px, 4vw, 56px) 32px;
-      background: linear-gradient(90deg, rgba(7,21,37,.15) 0 40%, rgba(7,21,37,.75) 72%, var(--fondo)), var(--fondo) url('/img/bienvenida.jpg') left center / cover no-repeat; }
+      /* sombra suave detrás del lema (arriba a la izquierda) para que se lea; el niño, el 10 y la cancha siguen a la vista */
+      background: radial-gradient(ellipse 42% 34% at 16% 20%, rgba(3,10,18,.62), rgba(3,10,18,.3) 55%, transparent 80%),
+        linear-gradient(180deg, rgba(3,10,18,.35), transparent 45%),
+        linear-gradient(90deg, rgba(7,21,37,.15) 0 40%, rgba(7,21,37,.75) 72%, var(--fondo)), var(--fondo) url('/img/bienvenida.jpg') left center / cover no-repeat; }
     .cabecera { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .cabecera .marca { margin: 0; font-size: 22px; }
     .cabecera button { background: none; border: 0; color: var(--texto); font-weight: 600; padding: 6px 10px; text-shadow: 0 1px 6px #000; }
@@ -34,7 +37,7 @@
       .cabecera nav { display: flex; }
       .cabecera button { font-size: 13px; white-space: nowrap; padding: 6px; }
       .lema { margin: 0; border: 0; max-width: none; min-height: 440px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 18px 8px;
-        background: linear-gradient(180deg, transparent 55%, var(--fondo)), url('/img/bienvenida.jpg') 17% top / cover no-repeat; }
+        background: linear-gradient(180deg, rgba(3,10,18,.35), transparent 22%, transparent 45%, rgba(7,21,37,.72) 75%, var(--fondo)), url('/img/bienvenida.jpg') 17% top / cover no-repeat; }
       .panel-acceso { display: block; margin: 8px auto 0; width: calc(100% - 24px); }
     }
   </style>
