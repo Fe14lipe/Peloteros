@@ -1,4 +1,4 @@
-// CONTROLLER: escenario simulado para ojeadores verificados. Todo lo que sale de aquí es FICTICIO y observable.
+// CONTROLLER: temporada simulada para ojeadores verificados (equipos y plantillas reales; actuaciones generadas). Solo lo observable.
 const Sim = require('../models/simulacion');
 const Ojeador = require('../models/ojeadores');
 const scouting = require('../services/scouting');

@@ -2,7 +2,16 @@
 
 Código: [`services/simulador.js`](../services/simulador.js), [`mundo.js`](../services/mundo.js), [`calendario.js`](../services/calendario.js), [`evolucion.js`](../services/evolucion.js), [`atributos.js`](../services/atributos.js), [`rng.js`](../services/rng.js) · Pruebas: [`tests/simulador.test.js`](../tests/simulador.test.js).
 
-> Todo lo que genera el simulador es **ficticio**. Las probabilidades son **supuestos de diseño**, no datos científicos ni probabilidades reales. El nombre de la liga se configura en [`config/liga.js`](../config/liga.js) (por defecto “Liga Barrial de Pumas”, variable `LIGA_NOMBRE`); no se equipara a ninguna liga real ni a una fuente web.
+> La temporada simulada usa los **equipos y plantillas reales de Máxima** (mismos ids, nombres y escudos) y genera sus **propios** resultados, eventos y estadísticas, que no corresponden al torneo oficial. Las probabilidades son **supuestos de diseño**, no datos científicos.
+
+## Temporada con los equipos de la liga
+
+- [`crearMundoLiga`](../services/mundo.js) toma una **instantánea** de `equipos` y `jugadores` (con `origen_id`) al crear o reiniciar la temporada: los datos reales no se modifican y los cambios posteriores no alteran una temporada en curso.
+- Empieza en la jornada 0, con todo en cero. El número de jornadas sale de los equipos participantes (todos contra todos, ida y vuelta).
+- Los **atributos internos son sintéticos**: parámetros del escenario generados con la semilla, no evaluaciones reales de esas personas. Nunca se muestran.
+- Sin edad conocida no hay fecha de nacimiento, desarrollo, índice de promesa ni potencial. Esos jugadores solo pueden recibir alertas de **progresión de rendimiento**, y solo si el ojeador los sigue o no filtra por edad. Cada alerta dice «Actuaciones simuladas».
+- El escenario anterior, con equipos ficticios, queda **archivado** (migración `009`) con sus alertas, fuera de la navegación. `crearMundo` sigue existiendo para las pruebas del motor.
+- Solo el administrador simula (una jornada o la temporada completa) desde `/admin/gestion`, o con `npm run simular -- N` / `--reiniciar`.
 
 ## Reproducibilidad
 

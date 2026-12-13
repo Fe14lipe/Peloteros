@@ -33,7 +33,8 @@ exports.sincronizar = async (escenario, usuarioId = null) => {
 };
 
 exports.listar = (usuarioId) => q(
-  `SELECT id, jugador_id, tipo, jornada, jugador, equipo, motivo, indice::float AS indice, vista, creado_en
-   FROM sim_alertas WHERE usuario_id = $1 ORDER BY vista, jornada DESC, indice DESC NULLS LAST, id`, [usuarioId]);
+  `SELECT a.id, a.jugador_id, a.tipo, a.jornada, a.jugador, a.equipo, a.motivo, a.indice::float AS indice, a.vista, a.creado_en
+   FROM sim_alertas a JOIN sim_escenarios e ON e.id = a.escenario_id AND NOT e.archivado
+   WHERE a.usuario_id = $1 ORDER BY a.vista, a.jornada DESC, a.indice DESC NULLS LAST, a.id`, [usuarioId]);
 exports.marcarVistas = (usuarioId) => q('UPDATE sim_alertas SET vista = true WHERE usuario_id = $1 AND NOT vista', [usuarioId]);
 exports.borrarDeEscenario = (escenarioId) => q('DELETE FROM sim_alertas WHERE escenario_id = $1', [escenarioId]);

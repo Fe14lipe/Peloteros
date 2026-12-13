@@ -117,12 +117,12 @@ exports.activarRepresentante = async (req, res) => {
 
 exports.simulacion = async (req, res) => {
   const e = await Sim.cargar();
-  res.json({ jornada: e?.jornada ?? 0, total: e?.mundo.calendario.length ?? null, parametros: await Alertas.parametros() });
+  res.json({ jornada: e?.jornada ?? 0, total: e?.mundo.calendario.length ?? null, equipos: e?.mundo.equipos.length ?? 0, parametros: await Alertas.parametros() });
 };
 exports.avanzarSimulacion = async (req, res) => {
   const desde = Number(req.body.desde);
   if (!Number.isInteger(desde) || desde < 0) return res.status(400).json({ error: 'Falta la jornada actual' });
-  const r = await Sim.avanzar(desde);
+  const r = await Sim.avanzar(desde, req.body.completa === true);
   if (!r.avanzo) return res.status(409).json({ error: r.jornada >= r.total ? 'La temporada simulada ya terminó' : 'La simulación ya avanzó; recarga la página' });
   await Auditoria.registrar(req, 'sim_avanzar', 'escenario', r.jornada);
   res.json(r);

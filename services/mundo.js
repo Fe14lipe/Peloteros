@@ -46,4 +46,30 @@ function crearMundo({ semilla = 'demo', equipos = 8, fechaInicio = '2026-09-05',
   };
 }
 
-module.exports = { crearMundo };
+// Temporada SIMULADA con los equipos y plantillas reales: cada entidad conserva el id de origen (equipos.id, jugadores.id)
+// y el mundo guarda una INSTANTÁNEA de nombre, posición y equipo, así que cambios posteriores no alteran esta temporada.
+// Solo los atributos internos son sintéticos (parámetros del escenario, generados por semilla): no evalúan a nadie de verdad.
+// Sin edad conocida no hay fecha de nacimiento, ni desarrollo, ni potencial latente por encima de su nivel.
+function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = '2027-01-10', idaVuelta = true, diasEntreJornadas = 7 }) {
+  if (!Array.isArray(equipos) || equipos.length < 2) throw new Error('Se necesitan al menos 2 equipos');
+  const rng = crearRng(`${semilla}|liga`);
+  const nivel = new Map(equipos.map((e) => [e.id, rng.entre(50, 62)]));
+  const ids = new Set(equipos.map((e) => e.id));
+  const js = jugadores.filter((j) => ids.has(j.equipo_id) && PESOS_MEDIA[j.posicion]).map((j) => {
+    const r = crearRng(`${semilla}|jugador|${j.id}`);
+    const base = nivel.get(j.equipo_id) + r.normal() * 6;
+    const pesos = PESOS_MEDIA[j.posicion];
+    const atributos = Object.fromEntries(atributosDe(j.posicion).map((k) => [k, Math.round(acotar(base + (pesos[k] - 1 / 6) * 70 + r.normal() * 6, 20, 95))]));
+    return { id: j.id, origen_id: j.id, nombre: j.nombre, posicion: j.posicion, equipo_id: j.equipo_id, origen_equipo_id: j.equipo_id, nacimiento: null,
+      interno: { atributos, latente: media(j.posicion, atributos), forma: 50, fatiga: 0, lesion: 0, sancion: 0, amarillas_acum: 0, sintetico: true } };
+  });
+  return {
+    version: 2, liga: { nombre: 'Liga Deportiva Barrial Pomasqui · Máxima', ficticia: false, atributos: 'sinteticos' }, semilla: String(semilla), fechaInicio, idaVuelta,
+    equipos: equipos.map((e) => ({ id: e.id, origen_id: e.id, nombre: e.nombre, logo: e.logo ?? null })), jugadores: js,
+    calendario: generar(equipos.map((e) => e.id), { idaVuelta, fechaInicio, diasEntreJornadas }),
+    jornadaActual: 0, estadisticas: Object.fromEntries(js.map((j) => [j.id, nuevaEstadistica()])),
+    jornadasJugadas: {}, partidos: [], historial: [],
+  };
+}
+
+module.exports = { crearMundo, crearMundoLiga };

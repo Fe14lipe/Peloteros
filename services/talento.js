@@ -13,7 +13,7 @@ const CONFIG = {
   priorMinutos: 450,                 // fuerza de la media del grupo al ajustar tasas (equivale a 450' de la media)
   minGrupo: 5,                       // jugadores mínimos con minutos para normalizar dentro del grupo
   pesoMinimoDisponible: 0.4,         // si los datos disponibles pesan menos que esto: evaluación insuficiente
-  grupos: { POR: 'POR', DFC: 'DEF', LD: 'DEF', LI: 'DEF', MCD: 'MED', MC: 'MED', MCO: 'MED', ED: 'DEL', EI: 'DEL', DC: 'DEL' },
+  grupos: { POR: 'POR', DFC: 'DEF', LD: 'DEF', LI: 'DEF', MCD: 'MED', MC: 'MED', MCO: 'MED', ED: 'DEL', EI: 'DEL', DC: 'DEL', DEF: 'DEF', MED: 'MED', DEL: 'DEL' },
   pesos: { // peso de cada componente del rendimiento actual, por grupo de posición
     DEL: { produccion: 0.40, regularidad: 0.15, atributos: 0.40, disciplina: 0.05 },
     MED: { produccion: 0.30, regularidad: 0.20, atributos: 0.45, disciplina: 0.05 },
@@ -37,7 +37,7 @@ const por90 = (x, min) => (min > 0 ? (x * 90) / min : null);
 function evaluar(jugadores, { fecha, config = CONFIG } = {}) {
   if (!fecha) throw new Error('Falta la fecha de evaluación');
   const C = config;
-  const base = jugadores.map((j) => ({ j, grupo: C.grupos[j.posicion], edad: edadEn(j.nacimiento, fecha) }));
+  const base = jugadores.map((j) => ({ j, grupo: C.grupos[j.posicion], edad: j.nacimiento ? edadEn(j.nacimiento, fecha) : null }));
 
   // 1. Medias por grupo (ponderadas por minutos) para ajustar muestras pequeñas
   const medias = {};
@@ -112,7 +112,7 @@ function resultado({ j, grupo, edad, ajuste, prod }, estad, C, fecha) {
     valores.regularidad = rg.usable ? acotar(C.z.centro + (C.z.escala * (frac - rg.mu)) / rg.sd, 0, 100) : acotar(100 * frac, 0, 100);
   }
   const at = j.atributos || {};
-  const [wr, wt, wp] = PESOS_ATRIBUTOS[j.posicion];
+  const [wr, wt, wp] = PESOS_ATRIBUTOS[j.posicion] ?? [];
   const aportes = [['ritmo', wr], ['tiro', wt], ['pase', wp]].filter(([k]) => at[k] != null);
   if (aportes.length) valores.atributos = aportes.reduce((s, [k, w]) => s + at[k] * w, 0) / aportes.reduce((s, [, w]) => s + w, 0);
   if (j.minutos > 0 && j.amarillas != null && j.rojas != null) valores.disciplina = acotar(100 - 20 * por90(j.amarillas, j.minutos) - 60 * por90(j.rojas, j.minutos), 0, 100);
@@ -149,7 +149,9 @@ function resultado({ j, grupo, edad, ajuste, prod }, estad, C, fecha) {
   if (ajuste && j.minutos < C.priorMinutos * 2) out.limitaciones.push('Las tasas por 90 minutos se acercaron a la media del grupo por la poca participación (ver ajuste de muestra)');
 
   // Índice de promesa y potencial: solo hasta la edad máxima
-  if (edad <= C.edadMax) {
+  if (edad == null) {
+    out.limitaciones.push('Edad desconocida: se muestra el rendimiento actual, sin índice de promesa ni potencial');
+  } else if (edad <= C.edadMax) {
     const bono = C.bonoJuventudMax * acotar((C.edadMax - edad) / (C.edadMax - C.edadBonoMin), 0, 1);
     out.bono_juventud = r1(bono);
     out.indice = r1(Math.min(100, rend + bono));

@@ -9,15 +9,15 @@
 
   function pintar() {
     const d = datos;
-    $('simEstado').textContent = d.jornada ? `Jornada ${d.jornada} de ${d.total} · ${d.liga} (equipos y jugadores ficticios)` : 'El escenario está en la jornada 0. La administración todavía no ha simulado ninguna jornada.';
+    $('simEstado').textContent = d.jornada ? `Jornada ${d.jornada} de ${d.total} · plantillas de la liga con actuaciones simuladas` : 'El escenario está en la jornada 0. La administración todavía no ha simulado ninguna jornada.';
     if (!d.jornada) { $('simCuerpo').innerHTML = ''; return; }
     const filtro = $('simFiltro').value;
     const lista = d.jugadores.filter((j) => (filtro === 'todos' ? true : filtro === 'sigo' ? j.siguiendo : j.coincide)).slice(0, 25);
-    $('simCuerpo').innerHTML = `<h3>Jugadores ficticios</h3>
+    $('simCuerpo').innerHTML = `<h3>Jugadores (actuaciones simuladas)</h3>
       <table><thead><tr><th>Comparar</th><th>Jugador</th><th>Posición</th><th>Edad</th><th>Min.</th><th>Índice</th><th></th></tr></thead><tbody>
       ${lista.map((j) => `<tr><td><input type="checkbox" data-sim-comparar="${j.id}" aria-label="Comparar a ${esc(j.nombre)}" ${elegidos.has(j.id) ? 'checked' : ''}></td>
         <td><button class="enlace" data-sim-ver="${j.id}">${esc(j.nombre)}</button><br><span class="nota">${esc(j.equipo)}</span></td>
-        <td>${esc(POS[j.posicion] || j.posicion)}</td><td>${j.edad}</td><td>${j.estadisticas.minutos}</td>
+        <td>${esc(POS[j.posicion] || j.posicion)}</td><td>${num(j.edad)}</td><td>${j.estadisticas.minutos}</td>
         <td>${j.indice == null ? '<span class="sin">Sin índice</span>' : num(j.indice)}${j.estado === 'provisional' ? ' <span class="nota">provisional</span>' : ''}</td><td>${boton(j)}</td></tr>`).join('') || '<tr><td colspan="7" class="sin">Nada que mostrar con este filtro.</td></tr>'}
       </tbody></table>
       <details><summary>Clasificación del torneo simulado</summary><table><thead><tr><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr></thead><tbody>
@@ -31,7 +31,7 @@
 
   const filas = (js, etiqueta, valor) => `<tr><th scope="row">${etiqueta}</th>${js.map((j) => `<td>${valor(j)}</td>`).join('')}</tr>`;
   const tablaComparar = (js) => `<table><thead><tr><th></th>${js.map((j) => `<th>${esc(j.nombre)}</th>`).join('')}</tr></thead><tbody>
-    ${filas(js, 'Posición', (j) => esc(POS[j.posicion] || j.posicion))}${filas(js, 'Edad', (j) => j.edad)}${filas(js, 'Minutos', (j) => j.estadisticas.minutos)}
+    ${filas(js, 'Posición', (j) => esc(POS[j.posicion] || j.posicion))}${filas(js, 'Edad', (j) => num(j.edad))}${filas(js, 'Minutos', (j) => j.estadisticas.minutos)}
     ${filas(js, 'Goles / asistencias', (j) => `${j.estadisticas.goles} / ${j.estadisticas.asistencias}`)}${filas(js, 'Rendimiento', (j) => num(j.rendimiento))}
     ${filas(js, 'Índice de promesa', (j) => num(j.indice))}${filas(js, 'Potencial estimado', (j) => (j.potencial ? `${num(j.potencial.minimo)} a ${num(j.potencial.maximo)}` : '<span class="sin">sin dato</span>'))}
     ${filas(js, 'Confianza en los datos', (j) => nivel(j.confianza))}</tbody></table>`;
@@ -44,7 +44,7 @@
 
   async function ver(id) {
     const j = await api(`/api/ojeador/simulacion/jugadores/${id}`, undefined, $('simError'));
-    abrir(`${esc(j.nombre)} <span class="nota">ficticio · ${esc(j.equipo)}</span>`, `${tablaComparar([j])}
+    abrir(`${esc(j.nombre)} <span class="nota">${esc(j.equipo)} · temporada simulada</span>`, `${tablaComparar([j])}
       <div id="obsSim"></div>
       ${j.componentes.length ? `<p class="nota">Componentes: ${j.componentes.map((c) => `${c.componente} ${num(c.valor)} (peso ${Math.round(c.peso_efectivo * 100)} %)`).join(' · ')}</p>` : ''}
       <ul class="nota">${[j.motivo_estado, ...j.limitaciones].filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>

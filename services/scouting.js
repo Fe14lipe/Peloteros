@@ -13,7 +13,7 @@ const evaluacionesActuales = (m) => new Map(talento.evaluar(datosObservables(m),
 function ficha(m, datos, ev, equipos) {
   return {
     id: datos.id, nombre: datos.nombre, posicion: datos.posicion, grupo: ev.grupo, edad: ev.edad, equipo: equipos.get(datos.equipo_id),
-    ficticio: true,
+    simulado: true, origen_id: datos.id,
     estadisticas: { pj: m.estadisticas[datos.id].pj, minutos: datos.minutos, goles: datos.goles, asistencias: datos.asistencias, amarillas: datos.amarillas, rojas: datos.rojas },
     estado: ev.estado, motivo_estado: ev.motivo_estado, rendimiento: ev.rendimiento, indice: ev.indice,
     potencial: ev.potencial, confianza: ev.confianza, destaca_por: ev.destaca_por,
@@ -49,14 +49,15 @@ function alertas(m, config = ALERTAS) {
   for (const j of m.jugadores) {
     const serie = H.map((h) => h.evaluaciones[j.id]);
     const act = serie[n];
-    if (act.indice == null) continue; // sin índice (portero, mayor de 21, datos insuficientes): no hay alerta
+    if (act.rendimiento == null) continue; // datos insuficientes (o portero): no hay alerta
     const desde = (cumple) => { let i = n; while (i > 0 && cumple(serie[i - 1])) i--; return H[i].jornada; };
     const base = { jugador_id: j.id, nombre: j.nombre, posicion: j.posicion, equipo: eq.get(j.equipo_id), indice: act.indice, confianza: act.confianza, version: C.version };
     const alto = (e) => e.estado === 'consolidada' && e.indice >= C.destacada;
-    const persiste = serie.length >= C.persistencia && serie.slice(-C.persistencia).every(alto);
+    const conIndice = act.indice != null; // solo hasta 21 años con edad conocida
+    const persiste = conIndice && serie.length >= C.persistencia && serie.slice(-C.persistencia).every(alto);
     if (persiste) {
       salida.push({ ...base, tipo: 'promesa_destacada', desde_jornada: desde(alto), motivo: `Índice de ${C.destacada} o más, con evaluación consolidada, en las últimas ${C.persistencia} jornadas o más` });
-    } else if (act.indice >= C.observar) {
+    } else if (conIndice && act.indice >= C.observar) {
       const visto = (e) => e.indice != null && e.indice >= C.observar;
       salida.push({ ...base, tipo: 'para_observar', desde_jornada: desde(visto), motivo: `Índice de ${C.observar} o más${act.estado === 'provisional' ? ' con pocos minutos todavía (provisional)' : ', aún sin la persistencia de una promesa destacada'}` });
     }
@@ -67,7 +68,9 @@ function alertas(m, config = ALERTAS) {
     }
   }
   const orden = { promesa_destacada: 0, en_progresion: 1, para_observar: 2 };
-  return salida.sort((a, b) => orden[a.tipo] - orden[b.tipo] || b.indice - a.indice);
+  // La señal sale de actuaciones simuladas: se dice en el propio motivo, que es lo que se guarda y ve el ojeador
+  return salida.map((a) => ({ ...a, motivo: `Actuaciones simuladas: ${a.motivo}` }))
+    .sort((a, b) => orden[a.tipo] - orden[b.tipo] || (b.indice ?? -1) - (a.indice ?? -1));
 }
 
 // Coincidencia con las preferencias del ojeador (posición y rango de edad)

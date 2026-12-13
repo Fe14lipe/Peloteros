@@ -28,7 +28,7 @@ exports.deOjeador = (usuarioId) => q(`SELECT ${COLS} FROM solicitudes_observacio
 exports.todas = () => q(
   `SELECT ${COLS}, u.nombre AS ojeador, u.email,
      (SELECT string_agg(r.nombre || ' (' || r.cargo || ')' || COALESCE(' · ' || r.contacto, ''), '; ')
-      FROM representantes_equipo r WHERE s.ambito = 'real' AND r.equipo_id = s.equipo_id AND r.activo) AS representantes
+      FROM representantes_equipo r WHERE r.equipo_id = s.equipo_id AND r.activo) AS representantes -- los equipos simulados son los reales
    FROM solicitudes_observacion s JOIN usuarios u ON u.id = s.usuario_id ORDER BY (s.estado = 'cerrada'), s.id DESC`);
 
 const transaccion = async (fn) => {

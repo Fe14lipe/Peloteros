@@ -1,5 +1,5 @@
-// Portal público. Dos fuentes que nunca se mezclan: la liga REAL (equipos, nóminas, tabla y goleadores) y la temporada SIMULADA.
-// Rutas: #seccion, #equipo/ID, #jugador/ID (liga real) y las mismas con prefijo sim/ (simulación).
+// Portal público. Dos competiciones que nunca se mezclan: la liga REAL (datos importados) y la temporada SIMULADA, que usa los
+// mismos equipos y jugadores (mismos ids) con resultados generados. Rutas: #seccion, #equipo/ID, #jugador/ID y las mismas con sim/.
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -16,7 +16,7 @@
 
   // --- Piezas ---
   const iniciales = (n) => esc(String(n).split(/\s+/).map((p) => p[0]).join('').slice(0, 3).toUpperCase());
-  // Sin logo (equipos ficticios o sin asignar): marcador neutral, nunca el escudo de otro
+  // Sin logo asignado: marcador neutral, nunca el escudo de otro
   const escudo = (nombre, logo, tam = '') => (logo
     ? `<span class="escudo ${tam}"><img src="${esc(logo)}" alt="${esc(nombre)}"></span>`
     : `<span class="escudo neutro ${tam}" role="img" aria-label="${esc(nombre)} (sin escudo)">${iniciales(nombre)}</span>`);
@@ -27,7 +27,8 @@
   const tabla = (columnas, filas) => (filas.length
     ? `<div class="tabla"><table><thead><tr>${columnas.map(([c, k = '']) => `<th class="${k}">${c}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td class="${columnas[i][1] ?? ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
     : vacio('Todavía no hay datos.'));
-  const cifras = (lista) => `<div class="cifras">${lista.map(([v, t]) => `<div class="cifra"><b>${v}</b><span>${t}</span></div>`).join('')}</div>`;
+  const esTexto = (v) => /\p{L}{4,}/u.test(String(v).replace(/<[^>]*>/g, ''));
+  const cifras = (lista) => `<div class="cifras">${lista.map(([v, t]) => `<div class="cifra"><b${esTexto(v) ? ' class="txt"' : ''}>${v}</b><span>${t}</span></div>`).join('')}</div>`;
   const N = 'num', O = 'num oculta-movil';
   const posiciones = (filas) => tabla([['#'], ['Equipo'], ['PJ', N], ['G', O], ['E', O], ['P', O], ['GF', O], ['GC', O], ['DG', N], ['Pts', N]],
     filas.map((t, i) => [i + 1, equipoLink(t.ruta, t.nombre, t.logo), t.pj, t.g, t.e, t.p, t.gf, t.gc, t.dg, `<strong>${t.pts}</strong>`]));
@@ -152,14 +153,16 @@
     async inicio() {
       const d = await sim();
       const proxima = d.calendario.find((j) => j.jornada === d.jornada + 1);
-      return { titulo: 'Temporada simulada', html: caja('', d.total ? cifras([[esc(d.estado), 'Estado'], [`${d.jornada}/${d.total}`, 'Jornada'], [d.equipos.length, 'Equipos'], [d.goleadores[0]?.valor ?? '—', 'Goles del goleador']]) : vacio('Todavía no hay una temporada simulada.'))
+      const campeon = d.estado === 'Terminada' ? d.tabla[0] : null;
+      return { titulo: 'Temporada simulada', html: caja('', cifras([[esc(d.estado), 'Estado'], [`${d.jornada}/${d.total}`, 'Jornada'], [d.equipos.length, 'Equipos'], [d.goleadores[0]?.valor ?? 0, 'Goles del goleador']]))
+        + (campeon ? caja('Campeón', `<a class="tarjeta-equipo" href="#${campeon.ruta}">${escudo(campeon.nombre, campeon.logo, 'g')}<span><strong>${esc(campeon.nombre)}</strong><small>${campeon.pts} puntos</small></span></a>`) : '')
         + (proxima ? caja('Próxima fecha', jornadas([proxima])) : '')
-        + (d.jornada ? `<div class="columnas">${caja('Posiciones', resumenPosiciones(d.tabla, 'sim/posiciones'))}
-          ${caja('Últimos resultados', `${jornadas(d.calendario.filter((j) => j.jornada === d.jornada))}<p class="pie-caja"><a href="#sim/resultados">Ver resultados →</a></p>`)}</div>` : '') };
+        + `<div class="columnas">${caja('Posiciones', resumenPosiciones(d.tabla, 'sim/posiciones'))}
+          ${caja('Últimos resultados', d.jornada ? `${jornadas(d.calendario.filter((j) => j.jornada === d.jornada))}<p class="pie-caja"><a href="#sim/resultados">Ver resultados →</a></p>` : vacio('La temporada empieza en la jornada 1: todavía no hay partidos jugados.'))}</div>` };
     },
     async equipos() {
       const d = await sim();
-      return { titulo: 'Equipos', html: caja('', `<div class="rejilla">${d.equipos.map((e) => `<a class="tarjeta-equipo" href="#sim/equipo/${e.id}">${escudo(e.nombre, null, 'm')}<span><strong>${esc(e.nombre)}</strong><small>Equipo ficticio</small></span></a>`).join('')}</div>`) };
+      return { titulo: 'Equipos', html: caja('', `<div class="rejilla">${d.equipos.map((e) => `<a class="tarjeta-equipo" href="#sim/equipo/${e.id}">${escudo(e.nombre, e.logo, 'm')}<span><strong>${esc(e.nombre)}</strong><small>${e.jugadores} jugadores en la plantilla</small></span></a>`).join('')}</div>`) };
     },
     async equipo(id) {
       const d = await sim();
@@ -171,20 +174,21 @@
       const proxima = d.calendario.find((j) => j.jornada === d.jornada + 1);
       const cruces = proxima && { ...proxima, partidos: proxima.partidos.filter((p) => p.local_id === id || p.visita_id === id) };
       return { titulo: e.nombre, padre: ['sim/equipos', 'Equipos'], html:
-        caja('', `<div class="tarjeta-equipo">${escudo(e.nombre, null, 'g')}<span><strong>${esc(e.nombre)}</strong><small>Equipo ficticio de la temporada simulada</small></span></div>`)
+        caja('', `<div class="tarjeta-equipo">${escudo(e.nombre, e.logo, 'g')}<span><strong>${esc(e.nombre)}</strong><small>${plantel.length} jugadores · plantilla de la liga</small></span></div>`)
         + (cruces?.partidos.length ? caja('Próximo partido', jornadas([cruces])) : '')
         + (t ? caja('Estadísticas del equipo', cifras([[`${i + 1}º`, 'Posición'], [t.pj, 'Jugados'], [t.g, 'Ganados'], [t.e, 'Empatados'], [t.p, 'Perdidos'], [t.gf, 'Goles a favor'], [t.gc, 'En contra'], [suma('amarillas'), 'Amarillas'], [suma('rojas'), 'Rojas']])) : '')
-        + caja('Plantilla', tabla([['Jugador'], ['Posición'], ['PJ', N], ['Goles', N], ['Asist.', O]], plantel.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>`, esc(j.posicion), j.pj, j.goles, j.asistencias]))) };
+        + caja('Plantilla <span class="nota">· estadísticas de la temporada simulada</span>', tabla([['Jugador'], ['Posición'], ['PJ', N], ['Goles', N], ['Asist.', O]], plantel.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>`, esc(j.posicion), j.pj, j.goles, j.asistencias]))) };
     },
     async jugador(id) {
       const d = await sim();
       const j = d.estadisticas.find((x) => x.id === id);
-      if (!j) throw new Error('Todavía no hay estadísticas de ese jugador');
+      if (!j) throw new Error('Ese jugador no forma parte de la temporada simulada');
       return { titulo: j.nombre, padre: [`sim/equipo/${j.equipo_id}`, j.equipo], html:
-        caja('', `<a class="tarjeta-equipo" href="#sim/equipo/${j.equipo_id}">${escudo(j.equipo, null, 'g')}<span><strong>${esc(j.equipo)}</strong><small>${esc(j.posicion)} · ver plantilla</small></span></a>`)
-        + caja('Estadísticas de la temporada', cifras([[j.pj, 'Partidos'], [j.minutos, 'Minutos'], [j.goles, 'Goles'], [j.asistencias, 'Asistencias'], [j.amarillas, 'Amarillas'], [j.rojas, 'Rojas']])) };
+        caja('', `<a class="tarjeta-equipo" href="#sim/equipo/${j.equipo_id}">${escudo(j.equipo, j.logo, 'g')}<span><strong>${esc(j.equipo)}</strong><small>Ver plantilla</small></span></a>`)
+        + caja('Estadísticas de la temporada simulada', `${cifras([[esc(j.posicion), 'Posición'], [j.pj, 'Partidos'], [j.minutos, 'Minutos'], [j.goles, 'Goles'], [j.asistencias, 'Asistencias'], [j.amarillas, 'Amarillas'], [j.rojas, 'Rojas']])}
+          <p class="nota pie-caja">Actuaciones generadas por el simulador: no son estadísticas oficiales. Las de la liga están en <a href="#jugador/${j.id}">Liga real</a>.</p>`) };
     },
-    async posiciones() { const d = await sim(); return { titulo: 'Tabla de posiciones', html: caja('', d.jornada ? posiciones(d.tabla) : vacio('La temporada aún no empieza.')) }; },
+    async posiciones() { const d = await sim(); return { titulo: 'Tabla de posiciones', html: caja('', posiciones(d.tabla)) }; },
     async goleadores() { const d = await sim(); return { titulo: 'Goleadores', html: caja('', lideres(d.goleadores, 'goles')) }; },
     async proxima() {
       const d = await sim();
@@ -200,7 +204,7 @@
     async sancionados() {
       const d = await sim();
       return { titulo: 'Sancionados', html: caja('Suspendidos para la próxima fecha', d.sancionados.length
-        ? tabla([['Jugador'], ['Equipo'], ['Partidos', N]], d.sancionados.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>`, `<span class="con-escudo">${escudo(j.equipo)}${esc(j.equipo)}</span>`, j.partidos]))
+        ? tabla([['Jugador'], ['Equipo'], ['Partidos', N]], d.sancionados.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>`, `<span class="con-escudo">${escudo(j.equipo, j.logo)}${esc(j.equipo)}</span>`, j.partidos]))
         : vacio('No hay jugadores suspendidos.')) };
     },
     async estadisticas() {
@@ -214,11 +218,12 @@
     async partido(jornada, indice) {
       const p = await api(`/api/publico/partidos/${jornada}/${indice}`);
       const TIPO = { gol: 'Gol', autogol: 'Autogol', amarilla: 'Amarilla', roja: 'Roja', lesion: 'Lesión', sustitucion: 'Cambio' };
-      const equipo = (n) => `<span class="con-escudo">${escudo(n)}<span class="oculta-movil">${esc(n)}</span></span>`;
+      const equipo = (n, logo) => `<span class="con-escudo">${escudo(n, logo)}<span class="oculta-movil">${esc(n)}</span></span>`;
+      const quien = (id, n) => (id ? `<a href="#sim/jugador/${id}">${esc(n)}</a>` : esc(n));
       return { titulo: `${p.local} ${p.marcador[0]} - ${p.marcador[1]} ${p.visita}`, padre: ['sim/resultados', 'Resultados'], html:
         caja('', partido({ ...p, pie: `Jornada ${p.jornada} · ${esc(p.fecha)}` }))
-        + caja('Sucesos', tabla([['Min.', N], ['Suceso'], ['Jugador'], ['Equipo']], p.eventos.map((e) => [e.minuto, TIPO[e.tipo] ?? esc(e.tipo), `${esc(e.jugador)}${e.asistente ? ` (asiste ${esc(e.asistente)})` : ''}${e.entra ? ` → ${esc(e.entra)}` : ''}`, equipo(e.equipo)])))
-        + caja('Participaciones', tabla([['Jugador'], ['Equipo'], ['Min.', N], ['Goles', N], ['Asist.', O], ['TA', O], ['TR', O]], p.participaciones.map((x) => [`${esc(x.jugador)}${x.titular ? '' : ' <span class="nota">(suplente)</span>'}`, equipo(x.equipo), x.minutos, x.goles, x.asistencias, x.amarillas, x.rojas]))) };
+        + caja('Sucesos', tabla([['Min.', N], ['Suceso'], ['Jugador'], ['Equipo']], p.eventos.map((e) => [e.minuto, TIPO[e.tipo] ?? esc(e.tipo), `${quien(e.jugador_id, e.jugador)}${e.asistente ? ` (asiste ${esc(e.asistente)})` : ''}${e.entra ? ` → ${esc(e.entra)}` : ''}`, equipo(e.equipo, e.logo)])))
+        + caja('Participaciones', tabla([['Jugador'], ['Equipo'], ['Min.', N], ['Goles', N], ['Asist.', O], ['TA', O], ['TR', O]], p.participaciones.map((x) => [`${quien(x.jugador_id, x.jugador)}${x.titular ? '' : ' <span class="nota">(suplente)</span>'}`, equipo(x.equipo, x.logo), x.minutos, x.goles, x.asistencias, x.amarillas, x.rojas]))) };
     },
   };
 
@@ -240,10 +245,11 @@
     $('nav').innerHTML = Object.entries(SECCIONES).map(([k, t]) => `<a href="#${pre}${k}" ${k === activa ? 'aria-current="page"' : ''}>${t}</a>`).join('');
     const marcado = $('nav').querySelector('[aria-current]');
     $('nav').scrollLeft = marcado.offsetLeft - $('nav').offsetLeft - 20; // la sección activa queda visible en celular
-    // Al cambiar de fuente se conserva la sección (los equipos reales y ficticios no se corresponden)
+    // Al cambiar de modo se conservan sección, equipo y jugador (son los mismos en las dos competiciones); un partido no existe en la otra
+    const mismo = vista === 'equipo' || vista === 'jugador' ? [vista, ...args].join('/') : activa;
     document.querySelectorAll('[data-fuente]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.fuente === fuente));
-      b.onclick = () => { location.hash = `${b.dataset.fuente === 'sim' ? 'sim/' : ''}${activa}`; };
+      b.onclick = () => { location.hash = `${b.dataset.fuente === 'sim' ? 'sim/' : ''}${mismo}`; };
     });
     try {
       const v = await (vistas[vista] ?? vistas.inicio)(...args);
@@ -252,7 +258,7 @@
       document.title = `${v.titulo} · Peloteros`;
       const ruta = activa === 'inicio' ? [] : [[`${pre}inicio`, 'Torneo'], ...(v.padre ? [v.padre] : [])];
       $('migas').innerHTML = `${ruta.map(([h, t]) => `<li><a href="#${h}">${esc(t)}</a></li>`).join('')}<li aria-current="page">${esc(v.titulo)}</li>`;
-      $('contenido').innerHTML = (fuente === 'sim' ? '<p class="aviso-sim">Datos simulados: equipos, jugadores y resultados son ficticios y no corresponden a la liga real.</p>' : '') + v.html;
+      $('contenido').innerHTML = (fuente === 'sim' ? '<p class="aviso-sim">Simulación con equipos y plantillas de la liga. Los resultados, eventos y estadísticas de esta temporada son generados y no corresponden al torneo oficial.</p>' : '') + v.html;
       $('mensaje').textContent = '';
     } catch (e) {
       if (mio !== turno) return;

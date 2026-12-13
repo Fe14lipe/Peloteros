@@ -3,7 +3,7 @@
 const ATRIBUTOS_CAMPO = ['ritmo', 'tiro', 'pase', 'regate', 'defensa', 'fisico'];
 const ATRIBUTOS_PORTERO = ['reflejos', 'estirada', 'colocacion', 'juego_aereo', 'saque', 'velocidad'];
 
-const GRUPOS = { POR: 'POR', DFC: 'DEF', LD: 'DEF', LI: 'DEF', MCD: 'MED', MC: 'MED', MCO: 'MED', ED: 'DEL', EI: 'DEL', DC: 'DEL' };
+const GRUPOS = { POR: 'POR', DFC: 'DEF', LD: 'DEF', LI: 'DEF', MCD: 'MED', MC: 'MED', MCO: 'MED', ED: 'DEL', EI: 'DEL', DC: 'DEL', DEF: 'DEF', MED: 'MED', DEL: 'DEL' };
 
 const PESOS_MEDIA = {
   //        ritmo  tiro  pase  regate defensa físico
@@ -19,6 +19,8 @@ const PESOS_MEDIA = {
   //         reflejos estirada colocación juego aéreo saque velocidad
   POR: { reflejos: 0.30, estirada: 0.25, colocacion: 0.20, juego_aereo: 0.10, saque: 0.10, velocidad: 0.05 },
 };
+// La liga solo publica la posición general: se usa la típica de cada grupo
+Object.assign(PESOS_MEDIA, { DEF: PESOS_MEDIA.DFC, MED: PESOS_MEDIA.MC, DEL: PESOS_MEDIA.DC });
 
 const atributosDe = (posicion) => (posicion === 'POR' ? ATRIBUTOS_PORTERO : ATRIBUTOS_CAMPO);
 

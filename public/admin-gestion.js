@@ -36,7 +36,7 @@
       `Jugadores: ${s.jugadores.map((j) => j.nombre).join(', ')}`,
       `Motivo: ${s.motivo} · fecha propuesta ${s.fecha_propuesta}`,
       s.mensaje && `Mensaje: ${s.mensaje}`,
-      s.ambito === 'real' ? `Representante: ${s.representantes ?? 'ninguno registrado (agrégalo abajo)'}` : 'Equipo ficticio: no tiene representante real',
+      `Representante: ${s.representantes ?? 'ninguno registrado (agrégalo abajo)'}`,
       ...s.historial.map((h) => `${fecha(h.fecha)} — ${NOMBRE[h.estado]} (${h.actor})${h.nota ? `: ${h.nota}` : ''}`),
     ], s.estado === 'cerrada' ? [] : [nota,
       ...(siguiente && siguiente !== 'cerrada' ? [boton(`Pasar a: ${NOMBRE[siguiente]}`, '', pasar(siguiente))] : []),
@@ -54,8 +54,8 @@
       [boton(r.activo ? 'Desactivar' : 'Activar', 'btn-2', () => api(`/api/admin/representantes/${r.id}/activo`, { activo: !r.activo }))])) : [el('p', 'No hay representantes registrados.', 'nota')]));
 
     jornada = sim.jornada;
-    $('jornada').textContent = sim.total ? `Jornada ${sim.jornada} de ${sim.total} (equipos y jugadores ficticios).` : 'La temporada simulada aún no empieza.';
-    $('avanzar').disabled = sim.total !== null && sim.jornada >= sim.total;
+    $('jornada').textContent = sim.total ? `Jornada ${sim.jornada} de ${sim.total} · ${sim.equipos} equipos de Máxima con sus plantillas. Los resultados son generados.` : 'La temporada simulada aún no empieza.';
+    $('avanzar').disabled = $('completa').disabled = sim.total !== null && sim.jornada >= sim.total;
     for (const [k, v] of Object.entries(sim.parametros)) if ($('fParam')[k]) $('fParam')[k].value = v;
 
     const t = el('table');
@@ -71,15 +71,17 @@
   const datos = (form) => Object.fromEntries(new FormData(form));
   $('fRep').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/api/admin/representantes', datos(e.target)); e.target.reset(); await cargar(); } catch { /* mensaje arriba */ } });
   $('fParam').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/api/admin/parametros', datos(e.target)); $('simAviso').textContent = 'Parámetros guardados. Se aplican desde la próxima revisión de alertas.'; await cargar(); } catch { /* mensaje arriba */ } });
-  $('avanzar').addEventListener('click', async (e) => {
+  const simular = (completa) => async (e) => {
     e.target.disabled = true;
-    try { const r = await api('/api/admin/simulacion/avanzar', { desde: jornada }); $('simAviso').textContent = `Jornada ${r.jornada} simulada. Alertas nuevas: ${r.alertas}.`; }
+    try { const r = await api('/api/admin/simulacion/avanzar', { desde: jornada, completa }); $('simAviso').textContent = `Simulado hasta la jornada ${r.jornada}. Alertas nuevas: ${r.alertas}.`; }
     catch { /* mensaje arriba */ }
     e.target.disabled = false;
     await cargar();
-  });
+  };
+  $('avanzar').addEventListener('click', simular(false));
+  $('completa').addEventListener('click', simular(true));
   $('reiniciar').addEventListener('click', async () => {
-    if (!confirm('¿Volver a la jornada 0? Se borran los resultados simulados y sus alertas. Los seguimientos y solicitudes se conservan.')) return;
+    if (!confirm('¿Empezar una temporada nueva desde la jornada 1? Se borran los resultados simulados y sus alertas, y se toma la plantilla actual de cada equipo. Los datos de la liga real no cambian.')) return;
     try { await api('/api/admin/simulacion/reiniciar', { confirmar: true }); $('simAviso').textContent = 'Temporada reiniciada.'; await cargar(); } catch { /* mensaje arriba */ }
   });
   cargar();

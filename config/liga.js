@@ -3,6 +3,6 @@
 module.exports = {
   nombre: process.env.LIGA_NOMBRE || 'Liga Barrial de Pumas',
   pais: 'Ecuador',
-  // Todo lo generado por el simulador es ficticio y se etiqueta así en la interfaz
-  etiquetaSimulado: 'Datos simulados (ficticios)',
+  // La temporada simulada usa equipos y plantillas reales; lo generado (resultados, eventos, estadísticas) se etiqueta así
+  etiquetaSimulado: 'Simulación con equipos y plantillas de la liga. Los resultados, eventos y estadísticas de esta temporada son generados y no corresponden al torneo oficial.',
 };

@@ -33,7 +33,7 @@ const tasaEdad = (edad, c = CONFIG.desarrollo) => (edad >= c.edadSinCrecimiento 
 // Incremento PERMANENTE de la media en una jornada (en puntos). Siempre en [0, maxPorJornada] y nunca supera el margen.
 function desarrollo({ edad, media: m, latente, minutos, fatiga, lesionado }, rng, c = CONFIG.desarrollo) {
   const margen = Math.max(0, latente - m);
-  if (margen <= 0) return 0;
+  if (margen <= 0 || edad == null) return 0; // sin edad conocida no se modela desarrollo
   const fMargen = Math.min(1, margen / c.margenPleno);
   const fPart = c.participacionMinima + (1 - c.participacionMinima) * Math.min(1, minutos / 90);
   const fFis = lesionado ? c.lesionado : 1 - fatiga / 200;
@@ -62,6 +62,6 @@ function actualizarForma(forma, parte, c = CONFIG.forma) {
 // (un solo parámetro a propósito: se usa con .map(), que pasaría el índice como segundo argumento)
 const efectiva = (j) => media(j.posicion, j.interno.atributos) + (j.interno.forma - 50) * CONFIG.efecto.pesoForma - j.interno.fatiga * CONFIG.efecto.pesoFatiga;
 
-const edadDe = (j, fecha) => edadEn(j.nacimiento, fecha);
+const edadDe = (j, fecha) => (j.nacimiento ? edadEn(j.nacimiento, fecha) : null);
 
 module.exports = { CONFIG, tasaEdad, desarrollo, aplicarDesarrollo, actualizarFatiga, actualizarForma, efectiva, edadDe };
