@@ -25,28 +25,25 @@
     const t = d.temporada;
     const tarjeta = (titulo, cuerpo) => `<article class="tarj"><h3>${titulo}</h3>${cuerpo}</article>`;
     const jug = (x) => `<button class="enlace" data-ficha="${x.id}">${esc(x.nombre)}</button> · ${esc(x.equipo ?? '')}`;
-    $('resumen').innerHTML = `
-      <p class="nota"><strong>${esc(t.etiqueta)}</strong> · jornada ${t.jornada} de ${t.total} · ${esc(t.estado)}. ${esc(t.aviso)}</p>
-      <p class="nota">${esc(d.liga_real)}</p>
+    $('resTemporada').innerHTML = `
+      <p><strong>${esc(t.etiqueta)}</strong> · jornada ${t.jornada} de ${t.total} · ${esc(t.estado)}</p>
       <div class="tarjetas">
         ${tarjeta('Líder provisional de la temporada', d.lider_talento ? `${jug(d.lider_talento)}<p class="nota">${esc(d.lider_talento.criterio)}${d.lider_talento.provisional ? ' · provisional' : ' · final'}: ${d.lider_talento.indice != null ? `índice ${n(d.lider_talento.indice)}` : `rendimiento ${n(d.lider_talento.rendimiento)}`}</p>`
-          : '<p class="nota">Sin jornadas simuladas todavía.</p>')}
-        ${tarjeta('Primer lugar de la tabla (simulada)', d.lider_equipo ? `${esc(d.lider_equipo.equipo)} · ${d.lider_equipo.pts} pts<p class="nota">${d.lider_equipo.provisional ? 'Provisional' : 'Campeón de la temporada simulada'}</p>` : '<p class="nota">Sin jornadas simuladas.</p>')}
+          : '<p class="nota">Sin jornadas simuladas.</p>')}
+        ${tarjeta('Primer lugar (simulado)', d.lider_equipo ? `${esc(d.lider_equipo.equipo)} · ${d.lider_equipo.pts} pts<p class="nota">${d.lider_equipo.provisional ? 'Provisional' : 'Campeón de la temporada simulada'}</p>` : '<p class="nota">Sin jornadas simuladas.</p>')}
         ${tarjeta('Posibles jóvenes promesas', d.promesas.length ? `<ol>${d.promesas.map((x) => `<li>${jug(x)} · ${x.edad} años · índice ${n(x.indice)} (${esc(x.estado)})</li>`).join('')}</ol>`
-          : `<p class="nota">Ninguna por ahora${d.evaluados ? `: ${d.sin_edad} de ${d.evaluados} jugadores no tienen edad conocida y no reciben índice de promesa` : ''}. No se inventan edades.</p>`)}
+          : `<p class="nota">Ninguna por ahora.</p>${d.evaluados ? `<details class="ayuda"><summary>Por qué</summary><ul><li>${d.sin_edad} de ${d.evaluados} jugadores no tienen edad conocida y no reciben índice de promesa. No se inventan edades.</li></ul></details>` : ''}`)}
         ${tarjeta('Mejor joven promesa de la temporada anterior', d.anterior ? (d.anterior.promesa ? `<button class="enlace" data-ficha="${d.anterior.promesa_id}">${esc(d.anterior.promesa)}</button> · temporada simulada ${d.anterior.temporada}<p class="nota">${esc(d.anterior.criterio)}</p>`
-          : `<p class="nota">Temporada simulada ${d.anterior.temporada}: premio vacante. ${esc(d.anterior.motivo_vacante)}.</p>`) : '<p class="nota">Aún no hay una temporada anterior cerrada. El premio solo se otorga al cerrar una temporada.</p>')}
-        ${tarjeta('Presupuesto disponible', d.presupuesto ? `${dinero(d.presupuesto.valor, d.presupuesto.moneda)}<p class="nota">Configurado en tu búsqueda. Preseleccionar no lo gasta.</p>` : '<p class="nota">No configurado.</p>')}
-        ${tarjeta(`Novedades <span class="t">${d.novedades.no_leidas} sin leer</span>`, d.novedades.ultimas.length ? `<ul>${d.novedades.ultimas.map((x) => `<li>${esc(x.titulo)}${x.jugador ? ` · ${esc(x.jugador)}` : ''}</li>`).join('')}</ul>` : '<p class="nota">Sin novedades.</p>')}
+          : `<p class="nota">Temporada simulada ${d.anterior.temporada}: premio vacante. ${esc(d.anterior.motivo_vacante)}.</p>`) : '<p class="nota">Aún no hay una temporada anterior cerrada.</p>')}
       </div>
       ${d.cierre_actual ? `<p class="nota">Temporada simulada ${d.cierre_actual.temporada} cerrada. Campeón: ${esc(d.cierre_actual.campeon)}. Mejor joven promesa: ${d.cierre_actual.promesa ? esc(d.cierre_actual.promesa) : `vacante (${esc(d.cierre_actual.motivo_vacante)})`}.</p>` : ''}
-      <h3>Preselección</h3>
-      ${d.preseleccion.length ? `<table><thead><tr><th>Jugador</th><th>Equipo</th><th>Estado</th><th>Justificación</th></tr></thead><tbody>${d.preseleccion.map((p) => `<tr><td><button class="enlace" data-ficha="${p.jugador_id}">${esc(p.jugador)}</button></td><td>${esc(p.equipo)}</td><td>${ESTADO[p.estado]}</td><td>${esc(p.justificacion ?? '')}</td></tr>`).join('')}</tbody></table>`
-        : '<p class="nota">Nadie preseleccionado. Abre la ficha de un jugador para hacerlo (no es un fichaje).</p>'}
-      <h3>Comparaciones recientes</h3>
-      ${d.comparaciones.length ? `<ul>${d.comparaciones.map((c) => `<li><button class="enlace" data-ficha="${c.jugador_id}">${esc(c.jugador)}</button> frente a ${esc(c.referentes)} · ${fecha(c.creado_en)}</li>`).join('')}</ul>` : '<p class="nota">Sin comparaciones guardadas.</p>'}
-      <h3>Solicitudes de observación y pruebas</h3>
-      ${d.solicitudes.length ? `<ul>${d.solicitudes.map((s) => `<li>n.º ${s.id} · ${esc(s.equipo)} · ${esc(s.jugadores.join(', '))} · <span class="t">${esc(s.estado.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '<p class="nota">Sin solicitudes.</p>'}`;
+      <details class="ayuda"><summary>Ver detalles</summary><ul><li>${esc(t.aviso)}</li><li>${esc(d.liga_real)}</li><li>El premio a la mejor joven promesa solo se otorga al cerrar una temporada.</li></ul></details>`;
+    $('resPreseleccion').innerHTML = d.preseleccion.length ? `<div class="tabla"><table><thead><tr><th>Jugador</th><th>Equipo</th><th>Estado</th><th>Justificación</th></tr></thead><tbody>${d.preseleccion.map((p) => `<tr><td><button class="enlace" data-ficha="${p.jugador_id}">${esc(p.jugador)}</button></td><td>${esc(p.equipo)}</td><td>${ESTADO[p.estado]}</td><td>${esc(p.justificacion ?? '')}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="vacio">Nadie preseleccionado. Hazlo desde la ficha de un jugador.</div>';
+    $('resComparaciones').innerHTML = d.comparaciones.length ? `<ul>${d.comparaciones.map((c) => `<li><button class="enlace" data-ficha="${c.jugador_id}">${esc(c.jugador)}</button> frente a ${esc(c.referentes)} · ${fecha(c.creado_en)}</li>`).join('')}</ul>` : '<div class="vacio">Sin comparaciones guardadas.</div>';
+    $('resPresupuesto').innerHTML = d.presupuesto ? `Presupuesto configurado: <strong>${dinero(d.presupuesto.valor, d.presupuesto.moneda)}</strong>. Preseleccionar no lo gasta.` : 'Presupuesto no configurado.';
+    $('resNovedades').innerHTML = d.novedades.ultimas.length ? `<ul class="alertas">${d.novedades.ultimas.slice(0, 3).map((x) => `<li class="item">${esc(x.titulo)}${x.jugador ? ` · ${x.jugador_id ? `<button class="enlace" data-ficha="${x.jugador_id}">${esc(x.jugador)}</button>` : esc(x.jugador)}` : ''}</li>`).join('')}</ul>`
+      : '<div class="vacio">Sin novedades</div>';
     if (d.busqueda) llenarBusqueda(d.busqueda);
     pintarRecomendados(d.recomendados, d.busqueda);
   }
@@ -60,21 +57,24 @@
     f.querySelectorAll('[name=prioridad]').forEach((c) => { c.checked = b.prioridades.includes(c.value); });
   }
   function pintarRecomendados(lista, b) {
-    $('recomendados').innerHTML = !b ? '<p class="nota">Configura tu búsqueda para ver candidatos.</p>'
+    $('recomendados').innerHTML = !b ? '<div class="vacio">Configura tu búsqueda para ver candidatos.</div>'
       : lista.length ? `<table><thead><tr><th>Jugador</th><th>Equipo</th><th>Minutos</th><th>Recomendación</th><th>Conclusión</th></tr></thead><tbody>
         ${lista.map((x) => `<tr><td><button class="enlace" data-ficha="${x.id}">${esc(x.nombre)}</button></td><td>${esc(x.equipo)}</td><td>${x.minutos}</td>
           <td>${barra(x.puntaje)}${x.parcial ? ' <span class="t">parcial</span>' : ''}</td><td>${esc(x.conclusion)}</td></tr>`).join('')}</tbody></table>
-        <p class="nota">Ordenado por la recomendación (modelo multicriterio). Separa promesa, encaje, confianza y economía en la ficha. La decisión es tuya.</p>`
-      : '<p class="nota">Sin candidatos todavía: la temporada simulada no tiene jornadas o nadie juega en esa posición.</p>';
+        <p class="nota">Ordenado por la recomendación (modelo multicriterio). La decisión es tuya.</p>`
+      : '<div class="vacio">Sin candidatos todavía: la temporada simulada no tiene jornadas o nadie juega en esa posición.</div>';
   }
 
   // ---------- Ficha ----------
   async function ficha(id) {
+    const mismo = actual === Number(id);
+    const abiertos = mismo ? new Set([...$('ficha').querySelectorAll('details[open][data-k]')].map((x) => x.dataset.k)) : new Set(['proceso']);
     actual = Number(id);
     const d = await api(`/api/ojeador/ficha/${id}`);
     const j = d.jugador, s = d.sim, r = d.recomendacion, pv = d.privado;
     const ev = s?.evaluacion;
     $('ficha').innerHTML = `
+      <button class="linea volver" id="cerrarFicha">← Volver</button>
       <div class="perfil-jugador">
         <div class="perfil-retrato" role="img" aria-label="Fotografía no disponible">
           <span class="perfil-iniciales" aria-hidden="true">${esc(j.nombre.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase())}</span>
@@ -96,6 +96,7 @@
           <p class="perfil-fuente">${s?.estadisticas ? 'Estadísticas generadas en la temporada simulada.' : 'Sin estadísticas simuladas disponibles.'} Los datos desconocidos se indican con —.</p>
         </div>
       </div>
+      <details class="plegable" data-k="evaluacion"><summary>Evaluación y recomendación</summary>
       <div class="dos">
         <div>
           <h3>${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span></h3>
@@ -114,29 +115,33 @@
             </tbody></table>
             ${r.encaje_detalle.length ? `<p class="nota">Encaje: ${r.encaje_detalle.map((x) => `${esc(x.criterio)} ${n(x.valor)}`).join(' · ')}</p>` : ''}
             ${r.motivos.map((m) => `<p class="nota">• ${esc(m)}</p>`).join('')}
-            <p class="nota">Orienta la observación; la decisión final es tuya.</p>` : '<p class="nota">Configura tu búsqueda para calcularla.</p>'}
+            <p class="nota">Orienta la observación; la decisión final es tuya.</p>` : '<p class="nota">Configura <a href="#busqueda">tu búsqueda</a> para calcularla.</p>'}
         </div>
       </div>
+      </details>
 
-      <h3>Proceso de scouting</h3>
-      <form id="fProceso" class="fila">
+      <details class="plegable" data-k="proceso"><summary>Proceso de scouting${pv.proceso ? ` · ${esc(ESTADO[pv.proceso.estado] || pv.proceso.estado)}` : ''}</summary>
+      <form id="fProceso" class="fila" style="margin-top:10px">
         <select name="estado" aria-label="Estado del proceso">${Object.entries(ESTADO).map(([k, v]) => `<option value="${k}" ${pv.proceso?.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <input name="justificacion" maxlength="400" placeholder="Justificación (obligatoria para preseleccionar)" value="${esc(pv.proceso?.justificacion ?? '')}" style="flex:1;min-width:200px">
         <button>Actualizar</button>
         <button type="button" class="linea" id="irSolicitud">Solicitar observación</button>
       </form>
       <p class="err" id="errProceso" role="status"></p>
-      <p class="nota">Preseleccionar no es fichar ni compromete presupuesto. Los contactos con el equipo se gestionan por la administración con su presidente o representante.</p>
+      <p class="nota">Preseleccionar no es fichar ni compromete presupuesto. Los contactos con el equipo los gestiona la administración.</p>
+      </details>
 
-      <h3>Comparar con la plantilla de mi club</h3>
+      <details class="plegable" data-k="comparar"><summary>Comparar con la plantilla de mi club</summary>
       <div id="plantillaSel"></div>
       <div id="comparacion"></div>
+      </details>
 
-      <h3>Escenario económico del candidato</h3>
+      <details class="plegable" data-k="economia"><summary>Escenario económico</summary>
       ${formEconomico('jugador_id', j.id, d.escenario)}
+      </details>
 
-      <h3>Observación estructurada</h3>
-      <form id="fObs">
+      <details class="plegable" data-k="observacion"><summary>Observación estructurada</summary>
+      <form id="fObs" style="margin-top:10px">
         <div class="fila">
           <select name="aspecto" aria-label="Aspecto"><option value="">Nota libre (sin aspecto)</option>${Object.entries(ASPECTO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
           <select name="valoracion" aria-label="Valoración"><option value="">Sin valoración</option>${[1, 2, 3, 4, 5].map((v) => `<option>${v}</option>`).join('')}</select>
@@ -148,14 +153,16 @@
         <label class="campo">Descripción<textarea name="texto" maxlength="600" rows="2" required></textarea></label>
         <button class="linea">Guardar observación</button><p class="err" role="status"></p>
       </form>
-      <p class="nota">Solo hechos deportivos y conductas observadas en cancha o en una prueba. No registres rumores ni vida privada. Estas observaciones no cambian el índice de talento; en la recomendación pesan 0 % salvo que se configure otro peso, y siempre se muestran.</p>
+      <details class="ayuda"><summary>Ver detalles</summary><ul><li>Solo hechos deportivos y conductas observadas en cancha o en una prueba. No registres rumores ni vida privada.</li><li>Estas observaciones no cambian el índice de talento; en la recomendación pesan 0 % salvo que se configure otro peso, y siempre se muestran.</li></ul></details>
+      </details>
 
-      <h3>Historial</h3>
-      <ol class="linea-tiempo">${d.historial.map((h) => `<li><span class="t">${CLASE[h.clase]}</span> <strong>${esc(h.titulo)}</strong>${h.desde ? ` · ${fecha(h.desde)}${h.hasta ? ` a ${fecha(h.hasta)}` : ''}` : ''}${h.detalle ? `<div class="nota">${esc(h.detalle)}</div>` : ''}</li>`).join('')}</ol>
+      <details class="plegable" data-k="historial"><summary>Historial</summary>
+      <ol class="linea-tiempo" style="margin-top:10px">${d.historial.map((h) => `<li><span class="t">${CLASE[h.clase]}</span> <strong>${esc(h.titulo)}</strong>${h.desde ? ` · ${fecha(h.desde)}${h.hasta ? ` a ${fecha(h.hasta)}` : ''}` : ''}${h.detalle ? `<div class="nota">${esc(h.detalle)}</div>` : ''}</li>`).join('')}</ol>
       <p class="nota">Lo marcado como privado solo lo ves tú. Seguimiento: liga real ${pv.sigue_real ? 'sí' : 'no'} · simulación ${pv.sigue_sim ? 'sí' : 'no'}.</p>
-      <p><button class="linea" id="cerrarFicha">Cerrar ficha</button></p>`;
+      </details>`;
+    $('ficha').querySelectorAll('details[data-k]').forEach((x) => { x.open = abiertos.has(x.dataset.k); });
     $('ficha').hidden = false;
-    $('ficha').focus(); $('ficha').scrollIntoView();
+    if (!mismo) $('ficha').focus({ preventScroll: true });
     await selectorPlantilla(j.grupo);
   }
 
@@ -248,7 +255,7 @@
         <button class="linea" data-accion="en_pausa" data-jugador="${x.jugador_id}">Pausar</button>
         <button class="linea" data-accion="cerrado" data-jugador="${x.jugador_id}">Cerrar</button></div>` : ''}
       ${x.leida ? '' : `<button class="enlace" data-leer="${x.id}">Marcar como leída</button>`}</div>`).join('')
-      : '<p class="nota">Sin novedades. Llegan cuando se juega una jornada simulada con jugadores que sigues, se completa una observación o la administración publica un evento de prueba.</p>';
+      : '<div class="vacio">Sin novedades</div>';
   }
 
   // ---------- Eventos ----------
@@ -256,21 +263,23 @@
     const b = e.target.closest('button');
     if (!b) return;
     try {
-      if (b.dataset.ficha) await ficha(b.dataset.ficha);
-      else if (b.id === 'cerrarFicha') $('ficha').hidden = true;
+      if (b.dataset.ficha) { if (location.hash === `#ficha/${b.dataset.ficha}`) await ficha(b.dataset.ficha); else location.hash = `ficha/${b.dataset.ficha}`; }
+      else if (b.id === 'cerrarFicha') location.hash = window.hashPrevio || 'inicio';
       else if (b.id === 'comparar') await comparar(false);
       else if (b.id === 'guardarComp') { await comparar(true); b.textContent = 'Comparación guardada'; await panel(); }
-      else if (b.id === 'campana') { $('bNovedades').hidden = !$('bNovedades').hidden; if (!$('bNovedades').hidden) { await listaNovedades(); $('bNovedades').scrollIntoView(); } }
+      else if (b.id === 'campana') location.hash = 'alertas';
       else if (b.dataset.leer) { await enviar('/api/ojeador/novedades/leidas', { id: Number(b.dataset.leer) }); await novedades(true); }
       else if (b.id === 'leerTodas') { await enviar('/api/ojeador/novedades/leidas', {}); await novedades(true); }
       else if (b.dataset.accion) {
         await enviar(`/api/ojeador/procesos/${b.dataset.jugador}`, { estado: b.dataset.accion, justificacion: 'Decisión tras una novedad' }, undefined, 'PUT');
         await Promise.all([listaNovedades(), panel()]);
+        b.closest('.item')?.insertAdjacentHTML('beforeend', `<p class="ok" role="status">Proceso actualizado: ${ESTADO[b.dataset.accion]}.</p>`);
       } else if (b.id === 'irSolicitud') {
         const f = $('fSol'), j = (await api(`/api/ojeador/ficha/${actual}`)).jugador;
+        location.hash = 'solicitudes'; $('dSol').open = true;
         f.ambito.value = 'sim'; f.ambito.dispatchEvent(new Event('change'));
         setTimeout(() => { f.equipo_id.value = j.equipo_id; f.equipo_id.dispatchEvent(new Event('change')); }, 300);
-        setTimeout(() => { const c = $('solJugadores').querySelector(`input[value="${j.id}"]`); if (c) c.checked = true; f.motivo.value ||= `Observar a ${j.nombre}`; $('bSolicitar').scrollIntoView(); }, 900);
+        setTimeout(() => { const c = $('solJugadores').querySelector(`input[value="${j.id}"]`); if (c) c.checked = true; f.motivo.value ||= `Observar a ${j.nombre}`; f.fecha.focus(); }, 900);
       }
     } catch { /* el error ya se muestra */ }
   });
@@ -311,10 +320,11 @@
     // En vivo (SSE): el aviso no trae datos; se vuelven a pedir con esta sesión. Solo se refresca el resumen: la ficha,
     // la comparación y los formularios abiertos no se tocan (se ofrece actualizarlos).
     const vivo = new EventSource('/api/eventos');
-    vivo.addEventListener('novedades', () => novedades(false).catch(() => {}));
+    vivo.addEventListener('novedades', () => { novedades(false).catch(() => {}); panel().catch(() => {}); window.cargarInicio?.(); });
     vivo.addEventListener('torneo', () => {
       panel().catch(() => {});
       window.cargarPartidos?.();
+      window.cargarInicio?.();
       if (!$('ficha').hidden && actual && !$('ficha').querySelector('.hay-cambios')) {
         $('ficha').insertAdjacentHTML('afterbegin', `<p class="aviso hay-cambios" role="status">Hay datos nuevos del torneo. <button class="linea" data-ficha="${actual}">Actualizar ficha</button></p>`);
       }

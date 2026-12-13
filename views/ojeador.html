@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panel del ojeador · Peloteros</title>
+  <title>Mi scouting · Peloteros</title>
   <link rel="stylesheet" href="/tema.css">
   <link rel="stylesheet" href="/torneo.css">
   <link rel="stylesheet" href="/temas-club.css">
@@ -13,49 +13,95 @@
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--crema); color: var(--texto); margin: 0; font-size: 14px; }
     header { background: var(--superficie); border-bottom: 1px solid var(--borde); }
-    .in { max-width: 1000px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .logo { font-size: 26px; font-weight: 800; color: var(--texto); font-style: italic; letter-spacing: -1px; }
-    .logo b { color: var(--acento); }
-    .demo { background: var(--acento); color: var(--sobre-acento); padding: 5px 11px; border-radius: 6px; font-weight: 800; font-size: 12px; }
+    .in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .in .marca { margin: 0; }
+    .demo { background: var(--acento); color: var(--sobre-acento); padding: 5px 11px; border-radius: 6px; font-weight: 800; font-size: 12px; vertical-align: middle; }
     .espacio { margin-left: auto; }
-    main { max-width: 1000px; margin: 0 auto; padding: 22px 24px 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+
+    /* Estructura: menú lateral + vista activa. En celular el menú pasa a una franja deslizable arriba. */
+    .oj { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; padding: 20px 24px 60px; }
+    .menu-oj { position: sticky; top: 12px; align-self: start; display: grid; gap: 4px; }
+    .menu-oj a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; color: var(--texto); text-decoration: none; font-weight: 600; }
+    .menu-oj a:hover { background: var(--superficie-2); }
+    .menu-oj a[aria-current="page"] { background: var(--acento); color: var(--sobre-acento); }
+    .menu-oj a.portal { margin-top: 10px; border-top: 1px solid var(--borde); border-radius: 0 0 10px 10px; color: var(--suave); font-weight: 500; }
+    .menu-oj svg, .kpi svg, .tile svg, .card-t svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; min-width: 0; }
+    .fuera { display: none !important; }
+
     .box { min-width: 0; overflow-x: auto; background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: 18px; }
+    h1 { margin: 0; font-size: 30px; line-height: 1.1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1::before { content: ''; width: 5px; height: 28px; background: var(--acento); border-radius: 2px; }
     h2 { margin: 0 0 12px; font-size: 20px; }
+    h3 { margin: 18px 0 6px; font-size: 16px; }
+    .titulo-sec { margin: 6px 0 -4px; font-size: 22px; }
+    .titulo-sec::after { content: ''; display: block; width: 44px; height: 4px; margin-top: 6px; background: var(--acento); border-radius: 2px; }
+
+    /* Inicio */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+    .kpi { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border-radius: 14px; text-decoration: none; color: var(--texto);
+      background: linear-gradient(120deg, var(--superficie-2), var(--superficie) 70%); border: 1px solid var(--borde); }
+    .kpi:hover, .tile:hover { border-color: var(--acento); }
+    .kpi svg { width: 28px; height: 28px; color: var(--acento); }
+    .kpi span { display: block; font-weight: 700; font-size: 16px; }
+    .kpi strong { display: block; font-size: 28px; line-height: 1.1; margin-top: 4px; }
+    .kpi small { color: var(--suave); }
+    .explora { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }
+    .tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 160px; padding: 18px 18px 52px; border-radius: 14px; text-decoration: none; color: var(--texto);
+      border: 1px solid var(--borde); background: repeating-linear-gradient(115deg, transparent 0 46px, rgba(255,255,255,.025) 46px 92px), linear-gradient(160deg, var(--superficie-2), var(--superficie)); }
+    .tile svg { width: 34px; height: 34px; color: var(--acento); margin-bottom: 6px; }
+    .tile strong { font-size: 19px; line-height: 1.15; }
+    .tile small { color: var(--suave); font-size: 13px; }
+    .tile::after { content: '›'; position: absolute; right: 16px; bottom: 14px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--acento); color: var(--sobre-acento); font-size: 20px; font-weight: 800; line-height: 1; }
+    .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+    .card-t { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 18px; }
+    .card-t svg { color: var(--acento); }
+    .card-t a { margin-left: auto; font-size: 13px; font-weight: 600; }
+    .vacio { display: grid; place-items: center; gap: 6px; padding: 22px 12px; border-radius: 10px; background: var(--fondo); color: var(--suave); text-align: center; }
+
+    /* Componentes compartidos */
     .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 20px; }
     .datos div span { display: block; color: var(--suave); font-size: 12px; }
     .nota { color: var(--suave); font-size: 12px; margin: 10px 0 0; }
     .aviso { background: rgba(255,200,87,.12); border: 1px solid var(--aviso); border-radius: 10px; padding: 12px 14px; }
     .estado { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--superficie-2); color: var(--exito); }
-    .estado.pendiente { color: var(--aviso); }
+    .estado.pendiente, .estado.sin_verificar { color: var(--aviso); }
     form.fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     label.chk { display: flex; gap: 6px; align-items: center; }
     input, select { padding: 9px 10px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; background: var(--superficie-2); color: var(--texto); }
     input[type=number] { width: 90px; }
     button { font: inherit; cursor: pointer; padding: 8px 14px; border: 0; border-radius: 8px; background: var(--acento); color: var(--sobre-acento); font-weight: 700; }
     button.linea { background: none; border: 1px solid var(--borde); color: var(--texto); }
+    [aria-pressed="true"] { background: var(--acento) !important; color: var(--sobre-acento) !important; border-color: var(--acento) !important; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borde); }
     th { color: var(--suave); font-size: 12px; font-weight: 600; }
     .err { color: var(--rojo); min-height: 18px; margin: 6px 0 0; }
     .ok { color: var(--exito); }
     .sin { color: var(--suave); font-style: italic; }
-    h3 { margin: 18px 0 6px; font-size: 16px; }
-    .demo { vertical-align: middle; margin-left: 6px; }
     .alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-    .alertas .nota { margin: 0; }
     .t { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: var(--superficie-2); }
     .t.promesa_destacada { background: var(--acento); color: var(--sobre-acento); }
-    .enlace { background: none; border: 0; padding: 0; color: var(--acento); text-decoration: underline; font-weight: 400; }
+    .enlace { background: none; border: 0; padding: 0; color: var(--acento); text-decoration: underline; font-weight: 400; text-align: left; }
     .detalle { background: var(--crema); border-radius: 10px; padding: 4px 14px; overflow-x: auto; }
     #simCuerpo { overflow-x: auto; }
     details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; }
+    details.plegable { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 14px; }
+    details.plegable > summary { font-size: 15px; }
+    details.ayuda summary { color: var(--suave); font-weight: 500; font-size: 13px; }
+    details.ayuda ul { margin: 8px 0 0; padding-left: 18px; color: var(--suave); font-size: 13px; }
+    .pildora { justify-self: start; padding: 6px 14px; border: 1px solid var(--borde); border-radius: 18px; }
     button:disabled { opacity: .6; cursor: wait; }
     .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
     .tarj { background: var(--superficie-2); border-radius: 12px; padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
     .tarj h3 { margin: 0 0 6px; font-size: 14px; color: var(--acento); }
     .tarj ol, .tarj ul { margin: 0; padding-left: 18px; }
-    .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
     .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .equipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; margin: 14px 0; }
+    .equipos button { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--superficie-2); color: var(--texto); border: 1px solid var(--borde); font-weight: 600; min-width: 0; }
+    .equipos button span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+    .equipos small { display: block; font-weight: 400; opacity: .8; }
     .pt { border-bottom: 1px solid var(--borde); padding: 10px 0; }
     .pt-cruce { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pt-cruce strong { overflow-wrap: anywhere; }
@@ -64,7 +110,6 @@
     .pt-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
     .pt-acc .btn, .pt-acc .linea { padding: 6px 12px; font-size: 14px; text-decoration: none; border-radius: 8px; }
     a.linea { color: var(--texto); border: 1px solid var(--borde); }
-    [data-pt-modo][aria-pressed="true"] { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
     .linea-tiempo { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--acento); }
     .linea-tiempo li { padding: 6px 0 8px 12px; }
     .item { padding: 10px 0; border-bottom: 1px solid var(--borde); }
@@ -96,50 +141,187 @@
     .perfil-metricas > div { min-width:0; padding:10px; background:var(--superficie); border:1px solid var(--borde); border-radius:8px; }
     .perfil-metricas span { display:block; color:var(--suave); font-size:11px; overflow-wrap:anywhere; }
     .perfil-metricas strong { display:block; font-size:23px; margin-top:3px; }
+    .volver { margin-bottom: 12px; }
     @media (max-width:640px) { .perfil-jugador { grid-template-columns:minmax(0,1fr); padding:14px; } .perfil-retrato { min-height:0; flex-direction:row; justify-content:flex-start; padding:10px 12px; text-align:left; } .perfil-iniciales { width:52px; height:52px; font-size:19px; flex:none; } .perfil-identidad { flex-wrap:wrap; } .perfil-indice { flex:1 1 100%; grid-auto-flow:column; justify-content:start; align-items:center; gap:10px; text-align:left; } .perfil-indice span, .perfil-indice .demo { margin:0; } }
     @media (max-width: 640px) { th:nth-child(4), td:nth-child(4) { display: none; } }
+    @media (max-width: 860px) {
+      .in { padding: 10px 12px; }
+      .oj { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 12px 40px; }
+      .menu-oj { position: sticky; top: 0; z-index: 5; display: flex; overflow-x: auto; scrollbar-width: none; gap: 2px; margin: 0 -12px; padding: 8px 12px; background: var(--fondo); border-bottom: 1px solid var(--borde); }
+      .menu-oj a { flex: none; padding: 8px 12px; }
+      .menu-oj a.portal { margin: 0; border: 0; border-radius: 10px; }
+      h1 { font-size: 24px; }
+      .tile { min-height: 0; }
+      #quien { display: none; }
+    }
   </style>
 </head>
 <body>
 <header><div class="in">
-  <a class="marca" href="/torneo">PELOTEROS</a>
+  <a class="marca" href="#inicio">PELOTEROS</a>
   <span class="demo" id="etiqueta" hidden>Ojeador ficticio — cuenta de demostración</span>
   <span class="insignia" id="insignia" hidden></span>
   <span class="espacio"></span>
   <button class="linea" id="campana" aria-label="Novedades">Novedades <span id="nBadge" hidden>0</span></button>
   <span id="quien"></span>
   <button class="linea" id="salir">Cerrar sesión</button>
-</div>
-<!-- Mismo menú que el portal: el scouting es una sección más del torneo para el ojeador -->
-<nav class="secciones" aria-label="Secciones del torneo">
-  <a href="/torneo#inicio">Inicio</a><a href="/torneo#equipos">Equipos</a><a href="/torneo#posiciones">Posiciones</a><a href="/torneo#proxima">Próxima fecha</a>
-  <a href="/torneo#goleadores">Goleadores</a><a href="/torneo#resultados">Resultados</a><a href="/torneo#fixture">Fixture</a><a href="/torneo#sancionados">Sancionados</a>
-  <a href="/torneo#estadisticas">Estadísticas</a><a class="scouting" href="/ojeador" aria-current="page">Mi scouting</a>
-</nav></header>
+</div></header>
+
+<div class="oj">
+  <nav class="menu-oj" aria-label="Secciones de Mi scouting">
+    <a href="#inicio"><i data-ic="inicio"></i>Inicio</a>
+    <a href="#descubrir" data-verif><i data-ic="buscar"></i>Descubrir</a>
+    <a href="#seguimientos" data-verif><i data-ic="marcador"></i>Seguimientos</a>
+    <a href="#alertas" data-verif><i data-ic="campana"></i>Alertas</a>
+    <a href="#comparador" data-verif><i data-ic="balanza"></i>Comparador</a>
+    <a href="#partidos"><i data-ic="calendario"></i>Partidos</a>
+    <a href="#solicitudes" data-verif><i data-ic="portapapeles"></i>Solicitudes</a>
+    <a href="#busqueda" data-verif><i data-ic="diana"></i>Mi búsqueda</a>
+    <a href="#temporadas" data-verif><i data-ic="capas"></i>Temporadas</a>
+    <a href="#perfil"><i data-ic="persona"></i>Mi perfil</a>
+    <a class="portal" href="/torneo">Portal del torneo ↗</a>
+  </nav>
 
 <main>
-  <section class="box" id="bNovedades" hidden>
-    <h2>Centro de novedades</h2>
-    <p class="nota">Cada novedad nace de un evento guardado (jornada simulada, observación completada o evento de prueba). Las de jugadores reales en la simulación son hipótesis deportivas, no hechos.</p>
+  <!-- ===== Inicio ===== -->
+  <section data-vista="inicio" id="vInicio" style="display:grid;gap:18px">
+    <h1>Mi scouting <span class="demo" id="etiquetaInicio" hidden>Cuenta demo</span></h1>
+    <div class="aviso" id="inicioAviso" hidden>Tu cuenta aún no está verificada. Descubrir, alertas y seguimientos se habilitan cuando la administración la apruebe. <a href="#perfil">Ver mi perfil</a></div>
+    <div class="kpis" data-verif>
+      <a class="kpi" href="#alertas"><i data-ic="campana"></i><div><span>Alertas</span><strong id="kAlertas">—</strong><small id="kAlertasT"></small></div></a>
+      <a class="kpi" href="#seguimientos"><i data-ic="marcador"></i><div><span>Seguimientos</span><strong id="kSeguidos">—</strong><small>jugadores</small></div></a>
+      <a class="kpi" href="#partidos"><i data-ic="calendario"></i><div><span>Próximos partidos</span><strong id="kPartidos">—</strong><small id="kPartidosT"></small></div></a>
+    </div>
+    <h2 class="titulo-sec" data-verif>Explora</h2>
+    <div class="explora">
+      <a class="tile" href="#descubrir" data-verif><i data-ic="buscar"></i><strong>Descubrir jugadores</strong><small>Busca por equipo y posición</small></a>
+      <a class="tile" href="#seguimientos" data-verif><i data-ic="marcador"></i><strong>Mis seguimientos</strong><small>Tu lista y tu preselección</small></a>
+      <a class="tile" href="#comparador" data-verif><i data-ic="balanza"></i><strong>Comparar jugadores</strong><small>Analiza y contrasta</small></a>
+      <a class="tile" href="#solicitudes" data-verif><i data-ic="portapapeles"></i><strong>Solicitar observación</strong><small>Pide ver a un jugador</small></a>
+    </div>
+    <div class="dos">
+      <section class="box"><h2 class="card-t"><i data-ic="calendario"></i>Próximo partido <a href="#partidos">Ver todos</a></h2><div id="inicioPartido"><div class="vacio">Cargando…</div></div></section>
+      <section class="box" data-verif><h2 class="card-t"><i data-ic="campana"></i>Novedades <a href="#alertas">Ver todas</a></h2><div id="resNovedades"><div class="vacio">Cargando…</div></div></section>
+    </div>
+    <details class="ayuda pildora">
+      <summary>ⓘ Datos simulados identificados · ver detalles</summary>
+      <ul>
+        <li><strong>Liga real:</strong> equipos, plantillas y resultados importados de la liga. No tiene minutos ni edades.</li>
+        <li><strong>Temporada simulada:</strong> resultados, estadísticas, alertas y evaluaciones las genera el simulador y llevan la etiqueta «Simulado».</li>
+        <li><strong>Evaluaciones:</strong> «provisional» mientras la temporada sigue. «Sin evaluar» o «—» significa que faltan datos; no es un cero.</li>
+        <li><strong>Alertas:</strong> cada una indica la jornada y el motivo con los datos usados.</li>
+        <li><strong>Solicitudes:</strong> registrarlas no envía mensajes; las gestiona la administración con el equipo.</li>
+        <li><strong>Privacidad:</strong> tus notas, seguimientos, comparaciones y solicitudes solo los ves tú.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ===== Descubrir ===== -->
+  <section class="box" data-vista="descubrir">
+    <h1>Descubrir jugadores</h1>
+    <div class="pt-acc" role="group" aria-label="Competición" style="margin-top:14px"><button class="linea" data-desc="real">Liga real</button><button class="linea" data-desc="sim">Temporada simulada</button></div>
+    <div id="descReal">
+      <div class="equipos" id="equiposTiles" role="group" aria-label="Ver la plantilla de un equipo"></div>
+      <form class="fila" id="fBuscar">
+        <input id="q" placeholder="Nombre" maxlength="60" aria-label="Nombre">
+        <select id="equipo" aria-label="Equipo"><option value="">Todos los equipos</option></select>
+        <select id="grupo" aria-label="Posición"><option value="">Todas las posiciones</option><option value="POR">Arqueros</option><option value="DEF">Defensas</option><option value="MED">Mediocampistas</option><option value="DEL">Delanteros</option></select>
+        <button>Buscar</button>
+        <button type="button" class="linea" id="compararReal">Comparar dos marcados</button>
+      </form>
+      <p class="err" id="errBuscar" role="status"></p>
+      <div id="resultados"></div>
+    </div>
+  </section>
+  <section class="box" id="informe" data-vista="descubrir" hidden tabindex="-1"></section>
+  <section class="box" id="bSim" data-vista="descubrir" hidden>
+    <h2>Temporada simulada <span class="demo">Simulado</span></h2>
+    <p id="simEstado" class="nota"></p>
+    <div class="fila" style="margin-top:10px">
+      <select id="simFiltro" aria-label="Qué jugadores mostrar"><option value="pref">Según mis preferencias</option><option value="sigo">Los que sigo</option><option value="todos">Todos</option></select>
+      <button class="linea" id="simComparar">Comparar dos marcados</button>
+    </div>
+    <details class="ayuda"><summary>Ver detalles</summary><ul><li>Equipos y jugadores son los de la liga; partidos, minutos, goles y evaluaciones salen del simulador.</li><li>Los atributos internos son parámetros del escenario, no evaluaciones reales de esas personas.</li><li>Sin edad conocida no hay índice de promesa.</li></ul></details>
+    <p class="err" id="simError" role="status"></p>
+    <div id="simDetalle" class="detalle" hidden></div>
+    <div id="simCuerpo"></div>
+  </section>
+
+  <!-- ===== Seguimientos ===== -->
+  <section class="box" data-vista="seguimientos">
+    <h1>Mis seguimientos</h1>
+    <h3>Liga real</h3>
+    <div id="seguimiento"><p class="nota">Cargando…</p></div>
+    <h3>Temporada simulada <span class="demo">Simulado</span></h3>
+    <div id="seguidosSim"><p class="nota">Cargando…</p></div>
+    <h3>Preselección</h3>
+    <div id="resPreseleccion"></div>
+    <p class="nota"><a href="#alertas">Ver las novedades de tus jugadores →</a></p>
+    <details class="ayuda"><summary>Ver detalles</summary><ul><li>«Sin evaluar» significa que faltan datos (edad, atributos o estadísticas); no se muestra como cero.</li><li>Preseleccionar no es fichar ni compromete presupuesto.</li></ul></details>
+  </section>
+
+  <!-- ===== Alertas ===== -->
+  <section class="box" id="bAlertas" data-vista="alertas" hidden>
+    <h1>Alertas <span class="demo">Señales de actuaciones simuladas</span></h1>
+    <div id="alResumen" role="status" style="margin-top:12px"></div>
+    <div id="alertas"></div>
+  </section>
+  <section class="box" id="bNovedades" data-vista="alertas" hidden>
+    <h2>Novedades</h2>
     <button class="linea" id="leerTodas">Marcar todas como leídas</button>
+    <details class="ayuda"><summary>Ver detalles</summary><ul><li>Cada novedad nace de un evento guardado: una jornada simulada, una observación completada o un evento de prueba.</li><li>Las de jugadores reales en la simulación son hipótesis deportivas, no hechos.</li></ul></details>
     <div id="listaNovedades"></div>
   </section>
 
-  <section class="box" id="bPanel" hidden>
-    <h2>Panel del club</h2>
-    <div id="resumen"><p class="nota">Cargando…</p></div>
+  <!-- ===== Comparador ===== -->
+  <section class="box" data-vista="comparador">
+    <h1>Comparar jugadores</h1>
+    <form class="fila" id="fComp" style="margin-top:14px">
+      <select name="ambito" aria-label="Competición"><option value="real">Liga real</option><option value="sim">Temporada simulada</option></select>
+      <select name="eqA" aria-label="Equipo del primer jugador"></select><select name="jA" aria-label="Primer jugador" required></select>
+      <span>vs</span>
+      <select name="eqB" aria-label="Equipo del segundo jugador"></select><select name="jB" aria-label="Segundo jugador" required></select>
+      <button>Comparar</button>
+    </form>
+    <p class="err" id="errComp" role="status"></p>
+    <div id="compResultado"></div>
+    <h3>Comparaciones recientes con tu plantilla</h3>
+    <div id="resComparaciones"></div>
+    <p class="nota">Para comparar con la plantilla de tu club, abre la ficha de un jugador.</p>
   </section>
 
-  <section class="box" id="bPartidos">
-    <h2>Partidos</h2>
-    <div class="pt-acc" role="group" aria-label="Competición"><button class="linea" data-pt-modo="real" aria-pressed="true">Liga real</button><button class="linea" data-pt-modo="sim" aria-pressed="false">Temporada simulada</button></div>
+  <!-- ===== Partidos ===== -->
+  <section class="box" id="bPartidos" data-vista="partidos">
+    <h1>Partidos</h1>
+    <div class="pt-acc" role="group" aria-label="Competición" style="margin-top:14px"><button class="linea" data-pt-modo="real" aria-pressed="true">Liga real</button><button class="linea" data-pt-modo="sim" aria-pressed="false">Temporada simulada</button></div>
     <div id="ptCuerpo"><p class="nota">Cargando…</p></div>
   </section>
 
-  <section class="box" id="ficha" hidden tabindex="-1"></section>
+  <!-- ===== Solicitudes ===== -->
+  <section class="box" id="bSolicitar" data-vista="solicitudes" hidden>
+    <h1>Solicitudes de observación</h1>
+    <p class="nota">Registrar una solicitud no envía mensajes: la administración la gestiona con el presidente o representante del equipo.</p>
+    <details class="plegable" id="dSol">
+      <summary>+ Nueva solicitud</summary>
+      <form id="fSol">
+        <label class="campo">Origen<select name="ambito"><option value="real">Liga real</option><option value="sim">Temporada simulada</option></select></label>
+        <label class="campo">Equipo<select name="equipo_id" required></select></label>
+        <fieldset class="casillas" style="max-height:180px;overflow:auto"><legend class="nota">Jugadores de interés (hasta 10)</legend><div id="solJugadores" class="casillas"></div></fieldset>
+        <label class="campo">Motivo<input name="motivo" maxlength="200" required></label>
+        <label class="campo">Fecha propuesta de observación<input name="fecha" type="date" required></label>
+        <label class="campo">Mensaje<textarea name="mensaje" maxlength="600" rows="3"></textarea></label>
+        <div class="acciones-form"><button class="btn" type="submit">Registrar solicitud</button></div>
+        <p class="mensaje" role="status"></p>
+      </form>
+    </details>
+    <h3>Mis solicitudes</h3>
+    <div id="solicitudes"></div>
+  </section>
 
-  <section class="box" id="bBusqueda" hidden>
-    <h2>Necesidad del club</h2>
+  <!-- ===== Mi búsqueda ===== -->
+  <section class="box" id="bBusqueda" data-vista="busqueda" hidden>
+    <h1>Mi búsqueda</h1>
+    <h3>Necesidad del club</h3>
     <form id="fBusqueda">
       <div class="fila">
         <label class="chk">Posición <select name="posicion" required><option value="POR">Arquero</option><option value="DEF">Defensa</option><option value="MED">Mediocampista</option><option value="DEL">Delantero</option></select></label>
@@ -158,85 +340,40 @@
       </div>
       <p class="err" id="errBusqueda" role="status"></p>
     </form>
-    <p class="nota">Promesa, encaje con esta búsqueda, confianza y viabilidad económica se calculan por separado: alguien prometedor puede no encajar en esta búsqueda. Si la edad es desconocida, el rango de edad no se comprueba ni penaliza.</p>
+    <p id="resPresupuesto" class="nota"></p>
     <h3>Talentos recomendados</h3>
     <div id="recomendados"></div>
+    <details class="ayuda"><summary>Ver detalles</summary><ul><li>Promesa, encaje con esta búsqueda, confianza y viabilidad económica se calculan por separado: alguien prometedor puede no encajar en esta búsqueda.</li><li>Si la edad es desconocida, el rango de edad no se comprueba ni penaliza.</li><li>Preseleccionar no gasta presupuesto.</li></ul></details>
+    <details class="plegable">
+      <summary>Preferencias de alertas</summary>
+      <form class="fila" id="fPref" style="margin-top:10px">
+        <span>Busco:</span>
+        <label class="chk"><input type="checkbox" name="pos" value="POR"> Arqueros</label>
+        <label class="chk"><input type="checkbox" name="pos" value="DEF"> Defensas</label>
+        <label class="chk"><input type="checkbox" name="pos" value="MED"> Mediocampistas</label>
+        <label class="chk"><input type="checkbox" name="pos" value="DEL"> Delanteros</label>
+        <label class="chk">Edad <input type="number" id="pMin" min="14" max="60" required aria-label="Edad mínima"> a <input type="number" id="pMax" min="14" max="60" required aria-label="Edad máxima"></label>
+        <label class="chk">Zona <input id="pZona" maxlength="80" required></label>
+        <button>Guardar</button>
+      </form>
+      <p class="err" id="errPref" role="status"></p>
+    </details>
   </section>
 
-  <section class="box" id="perfil"><h2>Mi perfil</h2><p class="nota">Cargando…</p></section>
-
-  <section class="box" id="bAlertas" hidden>
-    <h2>Alertas de talento <span class="demo">Señales de actuaciones simuladas</span></h2>
-    <p id="alResumen" role="status"></p>
-    <div id="alertas"></div>
+  <!-- ===== Temporadas ===== -->
+  <section class="box" id="bPanel" data-vista="temporadas" hidden>
+    <h1>Temporadas</h1>
+    <div id="resTemporada" style="margin-top:14px"><p class="nota">Cargando…</p></div>
+    <p class="pt-acc" style="margin-top:14px"><a class="linea" href="/torneo#posiciones">Posiciones de la liga real</a><a class="linea" href="/torneo#sim/posiciones">Posiciones de la temporada simulada</a></p>
   </section>
 
-  <section class="box" id="informe" hidden tabindex="-1"></section>
+  <!-- ===== Mi perfil ===== -->
+  <section class="box" id="perfil" data-vista="perfil"><h2>Mi perfil</h2><p class="nota">Cargando…</p></section>
 
-  <section class="box" id="bSolicitar" hidden>
-    <h2>Solicitar observación a un equipo</h2>
-    <p class="nota">La solicitud la gestiona la administración con el presidente o representante. Aquí no se envían correos ni mensajes.</p>
-    <form id="fSol">
-      <label class="campo">Origen<select name="ambito"><option value="real">Liga real</option><option value="sim">Temporada simulada</option></select></label>
-      <label class="campo">Equipo<select name="equipo_id" required></select></label>
-      <fieldset class="casillas" style="max-height:180px;overflow:auto"><legend class="nota">Jugadores de interés (hasta 10)</legend><div id="solJugadores" class="casillas" name="jugadores"></div></fieldset>
-      <label class="campo">Motivo<input name="motivo" maxlength="200" required></label>
-      <label class="campo">Fecha propuesta de observación<input name="fecha" type="date" required></label>
-      <label class="campo">Mensaje<textarea name="mensaje" maxlength="600" rows="3"></textarea></label>
-      <div class="acciones-form"><button class="btn" type="submit">Registrar solicitud</button></div>
-      <p class="mensaje" role="status"></p>
-    </form>
-    <h3>Mis solicitudes</h3>
-    <div id="solicitudes"></div>
-  </section>
-
-  <section class="box" id="bSim" hidden>
-    <h2>Temporada simulada <span class="demo">Plantillas de la liga · actuaciones generadas</span></h2>
-    <p class="nota">Equipos y jugadores son los de la liga. Partidos, minutos, goles y evaluaciones salen del simulador; sus atributos internos son parámetros sintéticos del escenario, no evaluaciones reales de esas personas. Sin edad conocida no hay índice de promesa.</p>
-    <p id="simEstado" class="nota"></p>
-    <div class="fila" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
-      <select id="simFiltro" aria-label="Qué jugadores mostrar"><option value="pref">Según mis preferencias</option><option value="sigo">Los que sigo</option><option value="todos">Todos</option></select>
-      <button class="linea" id="simComparar">Comparar dos marcados</button>
-    </div>
-    <p class="err" id="simError" role="status"></p>
-    <div id="simDetalle" class="detalle" hidden></div>
-    <div id="simCuerpo"></div>
-  </section>
-
-  <section class="box">
-    <h2>Preferencias de búsqueda</h2>
-    <form class="fila" id="fPref">
-      <span>Busco:</span>
-      <label class="chk"><input type="checkbox" name="pos" value="POR"> Arqueros</label>
-      <label class="chk"><input type="checkbox" name="pos" value="DEF"> Defensas</label>
-      <label class="chk"><input type="checkbox" name="pos" value="MED"> Mediocampistas</label>
-      <label class="chk"><input type="checkbox" name="pos" value="DEL"> Delanteros</label>
-      <label class="chk">Edad <input type="number" id="pMin" min="14" max="60" required> a <input type="number" id="pMax" min="14" max="60" required></label>
-      <label class="chk">Zona <input id="pZona" maxlength="80" required></label>
-      <button>Guardar</button>
-    </form>
-    <p class="err" id="errPref"></p>
-  </section>
-
-  <section class="box" id="bBuscar">
-    <h2>Buscar jugadores de la liga (nómina real)</h2>
-    <form class="fila" id="fBuscar">
-      <input id="q" placeholder="Nombre" maxlength="60">
-      <select id="equipo"><option value="">Todos los equipos</option></select>
-      <select id="grupo"><option value="">Todas las posiciones</option><option value="POR">Arqueros</option><option value="DEF">Defensas</option><option value="MED">Mediocampistas</option><option value="DEL">Delanteros</option></select>
-      <button>Buscar</button>
-      <button type="button" class="linea" id="compararReal">Comparar dos marcados</button>
-    </form>
-    <p class="err" id="errBuscar"></p>
-    <div id="resultados"></div>
-  </section>
-
-  <section class="box">
-    <h2>Mi seguimiento</h2>
-    <div id="seguimiento"><p class="nota">Cargando…</p></div>
-    <p class="nota">“Sin evaluar” significa que faltan datos (edad, atributos o estadísticas); no se muestran como cero. Las alertas solo existen en el escenario simulado, porque la nómina real no tiene estadísticas. Para pedir ver a un jugador, registra una solicitud de observación.</p>
-  </section>
+  <!-- ===== Ficha del jugador ===== -->
+  <section class="box" id="ficha" data-vista="ficha" hidden tabindex="-1"></section>
 </main>
+</div>
 
 <script src="/formularios.js"></script>
 <script src="/simulacion.js"></script>
@@ -250,11 +387,20 @@
   const POS = { POR: 'Arquero', DEF: 'Defensa', MED: 'Mediocampista', DEL: 'Delantero', DFC: 'Defensa', LD: 'Defensa', LI: 'Defensa', MCD: 'Mediocampista', MC: 'Mediocampista', MCO: 'Mediocampista', ED: 'Delantero', EI: 'Delantero', DC: 'Delantero' };
   const J = { 'Content-Type': 'application/json' };
 
+  // Iconos de trazo (24×24) para el menú y las tarjetas
+  const ICONOS = {
+    inicio: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>', buscar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    marcador: '<path d="M6 3h12v18l-6-4-6 4z"/>', campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    balanza: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>', calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+    portapapeles: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>', diana: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    capas: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>', persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' };
+  document.querySelectorAll('i[data-ic]').forEach((i) => { i.outerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[i.dataset.ic]}</svg>`; });
+
   async function api(url, opts, errEl) {
     const res = await fetch(url, opts);
     if (res.status === 401) { location.href = '/'; throw new Error('401'); }
     const data = await res.json();
-    if (!res.ok) { if (errEl) errEl.textContent = data.error; throw new Error(data.error); }
+    if (!res.ok) { if (errEl) errEl.textContent = data.campos ? `${data.error}: ${Object.values(data.campos).join(' · ')}` : data.error; throw new Error(data.error); }
     if (errEl) errEl.textContent = '';
     return data;
   }
@@ -265,10 +411,11 @@
     const p = await api('/api/ojeador/perfil');
     verificado = p.verificacion === 'verificado';
     $('etiqueta').hidden = !p.es_demo;
+    $('etiquetaInicio').hidden = !p.es_demo;
     $('quien').textContent = p.nombre;
     const estados = { sin_verificar: 'Pendiente de revisión', verificado: 'Verificado', rechazado: 'Rechazado', suspendido: 'Suspendido' };
-    $('perfil').innerHTML = `<h2>Mi perfil</h2>
-      <div class="datos">
+    $('perfil').innerHTML = `<h1>Mi perfil</h1>
+      <div class="datos" style="margin-top:14px">
         <div><span>Nombre</span>${esc(p.nombre)}</div>
         <div><span>Correo</span>${esc(p.email)}</div>
         <div><span>Club asignado${p.es_demo ? ' (simulación)' : ' (declarado)'}</span>${esc(p.club_catalogo || p.club || 'sin información')}</div>
@@ -284,41 +431,137 @@
       ${verificado ? '' : '<div class="aviso" style="margin-top:12px">Tu cuenta aún no está verificada: la búsqueda, el seguimiento y las invitaciones se habilitan cuando un administrador la apruebe.</div>'}`;
     document.querySelectorAll('input[name=pos]').forEach((c) => { c.checked = (p.posiciones || []).includes(c.value); });
     $('pMin').value = p.interes_edad_min ?? ''; $('pMax').value = p.interes_edad_max ?? ''; $('pZona').value = p.zona ?? '';
-    $('bBuscar').hidden = !verificado;
-    $('bSim').hidden = !verificado;
-    $('bAlertas').hidden = !verificado;
-    $('bSolicitar').hidden = !verificado;
-    $('bPanel').hidden = !verificado;
-    $('bBusqueda').hidden = !verificado;
-    $('campana').hidden = !verificado;
+    for (const id of ['bSim', 'bAlertas', 'bNovedades', 'bSolicitar', 'bPanel', 'bBusqueda', 'campana']) $(id).hidden = !verificado;
+    document.querySelectorAll('[data-verif]').forEach((x) => { x.hidden = !verificado; });
+    $('inicioAviso').hidden = verificado;
     if (p.etiqueta) $('etiqueta').textContent = p.etiqueta;
     document.documentElement.dataset.tema = p.tema ?? '';
   }
 
+  // ---------- Inicio: resumen breve (solo datos que existen; si faltan, estado vacío) ----------
+  const kpi = { seguidosReal: null, seguidosSim: null };
+  function pintarSeguidos() { if (kpi.seguidosReal != null && kpi.seguidosSim != null) $('kSeguidos').textContent = kpi.seguidosReal + kpi.seguidosSim; }
+  const escudo = (n, logo) => (logo ? `<img class="esc" src="${esc(logo)}" alt="">` : `<span class="esc" aria-hidden="true">${esc(String(n).slice(0, 2).toUpperCase())}</span>`);
+  async function resumenInicio() {
+    const t = await fetch('/api/publico/torneo').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const pend = (t?.partidos ?? []).filter((p) => p.goles_local == null && p.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.hora).localeCompare(String(b.hora)));
+    const fecha = pend.filter((p) => p.etapa === pend[0]?.etapa && p.numero === pend[0]?.numero);
+    $('kPartidos').textContent = fecha.length;
+    $('kPartidosT').textContent = fecha.length ? `${fecha[0].etapa} · Fecha ${fecha[0].numero} · ${fecha[0].fecha}` : 'Sin partidos programados';
+    const p = pend[0];
+    $('inicioPartido').innerHTML = p ? `<div class="pt-cruce">${escudo(p.local, p.local_logo)}<strong>${esc(p.local)}</strong><span class="pt-res">vs</span><strong>${esc(p.visita)}</strong>${escudo(p.visita, p.visita_logo)}</div>
+      <p class="nota">Liga real · ${esc([`${p.etapa} · Fecha ${p.numero}`, p.fecha, p.hora, p.cancha ? `Cancha: ${p.cancha}` : null].filter(Boolean).join(' · '))}</p>
+      <div class="pt-acc">${p.ubicacion_url ? `<a class="btn" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : '<span class="nota">Ubicación no disponible</span>'}<a class="linea" href="/torneo#partido/${p.id}">Detalles</a></div>`
+      : '<div class="vacio">Sin partidos disponibles</div>';
+    if (!verificado) return;
+    const [al, seg] = await Promise.all([api('/api/ojeador/alertas'), api('/api/ojeador/seguimiento')]);
+    const nuevas = al.alertas.filter((a) => !a.vista).length;
+    $('kAlertas').textContent = nuevas;
+    $('kAlertasT').textContent = al.alertas.length ? `nuevas · ${al.alertas.length} en total` : 'Sin alertas';
+    kpi.seguidosReal = seg.length; pintarSeguidos();
+  }
+  window.cargarInicio = () => resumenInicio().catch(() => {});
+
+  // ---------- Descubrir ----------
   const fila = (j, conNivel) => `<tr>
-    <td><button class="enlace" data-informe="${j.id}">${esc(j.nombre)}</button> <input type="checkbox" data-comparar-real="${j.id}" aria-label="Comparar">${j.revisar_nombre ? ' <span title="La lectura del nombre es dudosa: revisar">⚠</span>' : ''}</td>
+    <td><button class="enlace" data-ficha="${j.id}">${esc(j.nombre)}</button> <input type="checkbox" data-comparar-real="${j.id}" aria-label="Marcar a ${esc(j.nombre)} para comparar">${j.revisar_nombre ? ' <span title="La lectura del nombre es dudosa: revisar">⚠</span>' : ''}</td>
     <td>${esc(j.equipo)}</td><td>${esc(POS[j.posicion] || j.posicion)}</td>
     <td>${j.evaluado ? `Promesa ${j.promesa.toFixed(1).replace('.', ',')}` : '<span class="sin">Sin evaluar</span>'}</td>
     <td>${conNivel ? esc(j.nivel.replace(/_/g, ' ')) : ''}<button class="${j.siguiendo ? 'linea' : ''}" data-id="${j.id}" data-sigue="${j.siguiendo ? 1 : 0}" style="margin-left:6px">${j.siguiendo ? 'Dejar de seguir' : 'Seguir'}</button></td></tr>`;
-  const tabla = (filas, conNivel) => `<table><thead><tr><th>Jugador</th><th>Equipo</th><th>Posición</th><th>Evaluación</th><th></th></tr></thead><tbody>${filas.map((j) => fila(j, conNivel)).join('')}</tbody></table>`;
+  const tabla = (filas, conNivel) => `<div class="tabla"><table><thead><tr><th>Jugador</th><th>Equipo</th><th>Posición</th><th>Evaluación</th><th></th></tr></thead><tbody>${filas.map((j) => fila(j, conNivel)).join('')}</tbody></table></div>`;
 
-  async function buscar(e) {
-    e?.preventDefault();
-    const qs = new URLSearchParams({ q: $('q').value, equipo_id: $('equipo').value, grupo: $('grupo').value });
+  let pagina = 1, encontrados = [], total = 0;
+  async function buscar(e, mas) {
+    e?.preventDefault?.();
+    pagina = mas ? pagina + 1 : 1;
+    const qs = new URLSearchParams({ q: $('q').value, equipo_id: $('equipo').value, grupo: $('grupo').value, pagina });
     [...qs.keys()].forEach((k) => !qs.get(k) && qs.delete(k));
+    document.querySelectorAll('[data-equipo-tile]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.equipoTile === $('equipo').value)));
     try {
       const r = await api(`/api/ojeador/jugadores?${qs}`, undefined, $('errBuscar'));
-      $('resultados').innerHTML = r.jugadores.length ? `<p class="nota">${r.total} jugadores${r.total > r.por_pagina ? ` (se muestran los primeros ${r.por_pagina}; afina la búsqueda)` : ''}</p>${tabla(r.jugadores)}` : '<p class="nota">Sin resultados.</p>';
+      encontrados = mas ? [...encontrados, ...r.jugadores] : r.jugadores; total = r.total;
+      $('resultados').innerHTML = encontrados.length ? `<p class="nota">${total} jugadores</p>${tabla(encontrados)}${encontrados.length < total ? `<p><button class="linea" id="verMas">Ver más (${total - encontrados.length})</button></p>` : ''}` : '<div class="vacio">Sin resultados</div>';
     } catch { $('resultados').innerHTML = ''; }
+  }
+  function modoDescubrir(m) {
+    $('descReal').hidden = m === 'sim'; $('informe').classList.toggle('fuera', m === 'sim');
+    $('bSim').classList.toggle('fuera', m !== 'sim');
+    document.querySelectorAll('[data-desc]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.desc === m)));
   }
 
   async function cargarSeguimiento() {
     if (!verificado) { $('seguimiento').innerHTML = '<p class="nota">Disponible cuando tu cuenta esté verificada.</p>'; return; }
     const s = await api('/api/ojeador/seguimiento');
-    $('seguimiento').innerHTML = s.length ? tabla(s, true) : '<p class="nota">Aún no sigues a ningún jugador. Búscalos arriba y pulsa «Seguir».</p>';
+    kpi.seguidosReal = s.length; pintarSeguidos();
+    $('seguimiento').innerHTML = s.length ? tabla(s, true) : '<div class="vacio">Aún no sigues a nadie en la liga real. <a href="#descubrir">Descubrir jugadores</a></div>';
+  }
+  // La simulación avisa qué jugadores sigue este ojeador en el escenario
+  window.seguidosSim = (lista) => {
+    kpi.seguidosSim = lista.length; pintarSeguidos();
+    $('seguidosSim').innerHTML = lista.length ? `<div class="tabla"><table><thead><tr><th>Jugador</th><th>Equipo</th><th>Min.</th><th></th></tr></thead><tbody>${lista.map((j) => `<tr>
+      <td><button class="enlace" data-ficha="${j.id}">${esc(j.nombre)}</button></td><td>${esc(j.equipo)}</td><td>${j.estadisticas.minutos}</td>
+      <td><button class="linea" data-sim-seguir="${j.id}" data-sigue="1">Dejar de seguir</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="vacio">Aún no sigues a nadie en la temporada simulada.</div>';
+  };
+
+  // ---------- Comparador ----------
+  let equiposComp = { real: [], sim: [] };
+  const fc = () => $('fComp');
+  async function jugadoresDe(sel, eq) {
+    const lista = eq ? await api(`/api/ojeador/solicitudes/equipos/${fc().ambito.value}/${eq}`) : [];
+    sel.innerHTML = `<option value="">Jugador…</option>${lista.map((j) => `<option value="${j.id}">${esc(j.nombre)}</option>`).join('')}`;
+  }
+  async function equiposDe() {
+    const ops = `<option value="">Equipo…</option>${equiposComp[fc().ambito.value].map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}`;
+    fc().eqA.innerHTML = ops; fc().eqB.innerHTML = ops;
+    await Promise.all([jugadoresDe(fc().jA), jugadoresDe(fc().jB)]);
+    $('compResultado').innerHTML = '';
+  }
+  async function prepararComparador() {
+    equiposComp = await api('/api/ojeador/solicitudes/equipos');
+    fc().ambito.addEventListener('change', equiposDe);
+    fc().eqA.addEventListener('change', () => jugadoresDe(fc().jA, fc().eqA.value));
+    fc().eqB.addEventListener('change', () => jugadoresDe(fc().jB, fc().eqB.value));
+    fc().addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ids = [fc().jA.value, fc().jB.value];
+      if (ids[0] === ids[1]) { $('errComp').textContent = 'Elige dos jugadores distintos.'; return; }
+      try {
+        $('compResultado').innerHTML = fc().ambito.value === 'sim'
+          ? `<p class="nota"><span class="demo">Simulado</span> Datos de la temporada simulada.</p>${await window.tablaSim(ids)}`
+          : await window.tablaReal(ids);
+        $('errComp').textContent = '';
+      } catch (err) { $('errComp').textContent = err.message === '401' ? '' : err.message; }
+    });
+    await equiposDe();
+  }
+
+  // ---------- Navegación por vistas (#vista o #vista/arg) ----------
+  const VERIF = new Set(['descubrir', 'seguimientos', 'alertas', 'comparador', 'solicitudes', 'busqueda', 'temporadas', 'ficha']);
+  window.hashPrevio = 'inicio';
+  async function router(e) {
+    let [v = 'inicio', arg] = location.hash.slice(1).split('/');
+    if (v === 'novedades') v = 'alertas';
+    if (!document.querySelector(`[data-vista~="${v}"]`)) v = 'inicio';
+    if (!verificado && VERIF.has(v)) v = 'perfil';
+    document.querySelectorAll('[data-vista]').forEach((s) => s.classList.toggle('fuera', !s.dataset.vista.split(' ').includes(v)));
+    document.querySelectorAll('.menu-oj a').forEach((a) => { if (a.getAttribute('href') === `#${v}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (v === 'descubrir') modoDescubrir(arg === 'sim' ? 'sim' : 'real');
+    if (v !== 'ficha') window.hashPrevio = location.hash.slice(1) || 'inicio';
+    window.scrollTo(0, 0);
+    if (v === 'ficha' && arg) await window.abrirFicha(Number(arg));
+    if (e) { // al navegar, el foco va al título de la vista (teclado y lectores de pantalla)
+      const h = document.querySelector('main [data-vista]:not(.fuera):not([hidden]) :is(h1, h2)');
+      if (h && v !== 'ficha') { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    }
   }
 
   document.addEventListener('click', async (e) => {
+    const t = e.target.closest('button[data-equipo-tile]');
+    if (t) { $('equipo').value = t.dataset.equipoTile; $('q').value = ''; await buscar(); return; }
+    const d = e.target.closest('button[data-desc]');
+    if (d) { location.hash = d.dataset.desc === 'sim' ? 'descubrir/sim' : 'descubrir'; return; }
+    if (e.target.id === 'verMas') { await buscar(null, true); return; }
     const b = e.target.closest('button[data-id]');
     if (!b) return;
     await api(`/api/ojeador/seguimiento/${b.dataset.id}`, { method: b.dataset.sigue === '1' ? 'DELETE' : 'POST', headers: J, body: '{}' });
@@ -326,6 +569,8 @@
   });
 
   $('fBuscar').addEventListener('submit', buscar);
+  $('equipo').addEventListener('change', () => buscar());
+  $('grupo').addEventListener('change', () => buscar());
   $('fPref').addEventListener('submit', async (e) => {
     e.preventDefault();
     const posiciones = [...document.querySelectorAll('input[name=pos]:checked')].map((c) => c.value);
@@ -334,22 +579,17 @@
   });
   $('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/'; });
 
-  // Enlaces desde el portal: #ficha/ID abre el informe del jugador y #novedades el centro de novedades
-  async function irAlEnlace() {
-    const destino = location.hash.match(/^#ficha\/(\d+)$/);
-    if (destino) await window.abrirFicha(Number(destino[1]));
-    else if (location.hash === '#novedades' && $('bNovedades').hidden) $('campana').click();
-  }
   (async () => {
     await cargarPerfil();
+    await router();
+    window.addEventListener('hashchange', router);
     if (verificado) {
       const eq = await api('/api/ojeador/equipos');
       $('equipo').innerHTML += eq.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
-      await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion(), window.cargarPanel()]);
-      await irAlEnlace();
-      window.addEventListener('hashchange', irAlEnlace); // también si el enlace cambia sin recargar la página
+      $('equiposTiles').innerHTML = eq.map((e) => `<button type="button" data-equipo-tile="${e.id}" aria-pressed="false">${escudo(e.nombre, e.logo)}<span>${esc(e.nombre)}<small>${e.jugadores} jugadores</small></span></button>`).join('');
+      await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion(), window.cargarPanel(), prepararComparador()]);
     }
-    await cargarSeguimiento();
+    await Promise.all([cargarSeguimiento(), window.cargarInicio()]);
   })();
 </script>
 </body>

@@ -97,6 +97,13 @@ Equipos, jugadores y canchas se **archivan**, no se borran: conservan su histori
 - Están registradas tres canchas con su enlace de Google Maps: Hueco de Pomasqui, Estadio de Las Tolas y Estadio de Pomasqui.
 - En *Partidos y enlaces*, el administrador elige la cancha de cada partido. Si no elige ninguna, se usa la que publica la liga, que suele no tener ubicación. La importación conserva la cancha elegida.
 - El portal y el panel del ojeador, en su sección *Partidos*, muestran la misma información: cancha, «Ver ubicación», «Ver transmisión» y el resultado.
+
+**Panel del ojeador (`/ojeador`):** un menú lateral (una franja deslizable en celular) abre cada sección: Inicio, Descubrir, Seguimientos, Alertas, Comparador, Partidos, Solicitudes, Mi búsqueda, Temporadas y Mi perfil.
+
+- El inicio resume alertas, seguimientos, el próximo partido y las últimas novedades.
+- Cada sección tiene su dirección (`/ojeador#descubrir`, `#ficha/<id>`…), así que el botón Atrás del navegador funciona.
+- Las explicaciones largas quedan dentro de «Ver detalles», y en la ficha de cada jugador los bloques se abren solo cuando se necesitan.
+- Una cuenta sin verificar solo ve Inicio, Partidos y Mi perfil; los permisos se siguen comprobando en el servidor.
 - El acceso «Ir al canal de YouTube» lleva a La Nueva Once Radio Pomasqui. Es el canal de la radio, no la transmisión de un partido.
 - Cada partido simulado tiene una referencia de demostración estable en `/demostracion/partidos/<temporada>/<jornada>/<posición>`. Funciona también en las temporadas cerradas y avisa que no existe una transmisión real.
 

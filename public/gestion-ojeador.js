@@ -8,14 +8,15 @@
   async function alertas() {
     const { alertas: lista, resumen } = await api('/api/ojeador/alertas');
     $('alResumen').innerHTML = resumen.jugadores
-      ? `<strong>Se detectaron ${resumen.jugadores} ${resumen.jugadores === 1 ? 'jugador' : 'jugadores'} para observar en ${resumen.equipos.length} ${resumen.equipos.length === 1 ? 'equipo' : 'equipos'}.</strong> <button class="linea" id="alVistas">Marcar como vistas</button>`
-      : lista.length ? 'No hay alertas nuevas. Este es tu historial.' : 'Todavía no hay alertas. Aparecen cuando una jornada simulada detecta jugadores que sigues o que encajan con tus preferencias.';
+      ? `<strong>${resumen.jugadores} ${resumen.jugadores === 1 ? 'jugador' : 'jugadores'} para observar en ${resumen.equipos.length} ${resumen.equipos.length === 1 ? 'equipo' : 'equipos'}.</strong> <button class="linea" id="alVistas">Marcar como vistas</button>`
+      : lista.length ? '<p class="nota">Sin alertas nuevas. Este es tu historial.</p>' : `<div class="vacio">Sin alertas</div>
+        <details class="ayuda"><summary>Ver detalles</summary><ul><li>Aparecen cuando una jornada simulada detecta jugadores que sigues o que encajan con tus <a href="#busqueda">preferencias</a>.</li></ul></details>`;
     const porEquipo = Map.groupBy ? Map.groupBy(lista, (a) => a.equipo) : lista.reduce((m, a) => m.set(a.equipo, [...(m.get(a.equipo) ?? []), a]), new Map());
     $('alertas').innerHTML = [...porEquipo].map(([equipo, as]) => `<details class="item" ${as.some((a) => !a.vista) ? 'open' : ''}><summary>${esc(equipo)} · ${as.length} ${as.length === 1 ? 'señal' : 'señales'}</summary>
       ${as.map((a) => `<div class="item"><input type="checkbox" data-sim-comparar="${a.jugador_id}" aria-label="Comparar a ${esc(a.jugador)}">
-        <span class="t ${esc(a.tipo)}">${TIPO[a.tipo] ?? esc(a.tipo)}</span>${a.vista ? '' : ' <strong>Nueva</strong>'} <button class="enlace" data-al-ver="${a.jugador_id}">${esc(a.jugador)}</button> · <button class="enlace" data-ficha="${a.jugador_id}">Abrir ficha</button> · índice ${a.indice ?? 'sin dato'}
-        <div>Jornada ${a.jornada}: ${esc(a.motivo)}</div></div>`).join('')}</details>`).join('')
-      + (lista.length ? '<p class="nota">Marca dos jugadores y pulsa «Comparar dos marcados» en el escenario de demostración. El índice es una estimación, no una certeza.</p>' : '');
+        <span class="t ${esc(a.tipo)}">${TIPO[a.tipo] ?? esc(a.tipo)}</span>${a.vista ? '' : ' <strong>Nueva</strong>'} <button class="enlace" data-ficha="${a.jugador_id}">${esc(a.jugador)}</button> · índice ${a.indice ?? 'sin dato'}
+        <details class="ayuda" style="margin-top:4px"><summary>Por qué se generó</summary><ul><li>Jornada ${a.jornada}: ${esc(a.motivo)}</li><li>Señal calculada con actuaciones simuladas; el índice es una estimación, no una certeza.</li><li><button class="enlace" data-al-ver="${a.jugador_id}">Ver su evolución por jornada</button></li></ul></details></div>`).join('')}</details>`).join('')
+      + (lista.length ? '<p class="nota">Para comparar dos jugadores, usa el <a href="#comparador">comparador</a>.</p>' : '');
   }
 
   // --- Observaciones privadas (ambito: 'real' | 'sim') ---
@@ -73,7 +74,7 @@
     const lista = await api('/api/ojeador/solicitudes');
     $('solicitudes').innerHTML = lista.map((s) => `<div class="item"><strong>${esc(s.equipo)}</strong>${s.ambito === 'sim' ? ' (simulado)' : ''} · <span class="t">${ESTADO[s.estado]}</span>
       <div>${s.jugadores.map((j) => esc(j.nombre)).join(', ')} · ${esc(s.motivo)} · fecha propuesta ${esc(s.fecha_propuesta)}</div>
-      <div>${s.historial.map((h) => `${fecha(h.fecha)} — ${ESTADO[h.estado]} (${esc(h.actor)})${h.nota ? `: ${esc(h.nota)}` : ''}`).join('<br>')}</div></div>`).join('') || '<p class="nota">Aún no registraste solicitudes.</p>';
+      <details class="ayuda" style="margin-top:4px"><summary>Historial</summary><ul>${s.historial.map((h) => `<li>${fecha(h.fecha)} — ${ESTADO[h.estado]} (${esc(h.actor)})${h.nota ? `: ${esc(h.nota)}` : ''}</li>`).join('')}</ul></details></div>`).join('') || '<div class="vacio">Aún no hay solicitudes</div>';
   }
 
   let listo = false;
@@ -103,6 +104,7 @@
   }
 
   window.observaciones = observaciones;
+  window.tablaReal = async (ids) => ficha(await Promise.all(ids.map((id) => api(`/api/ojeador/jugadores/${id}`))));
   window.cargarGestion = async () => {
     preparar();
     equipos = await api('/api/ojeador/solicitudes/equipos');

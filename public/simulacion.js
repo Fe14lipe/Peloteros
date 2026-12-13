@@ -26,6 +26,7 @@
 
   async function cargar() {
     datos = await api('/api/ojeador/simulacion', undefined, $('simError'));
+    window.seguidosSim?.(datos.jugadores.filter((j) => j.siguiendo));
     pintar();
   }
 
@@ -76,5 +77,6 @@
   });
 
   window.cargarSimulacion = cargar;
-  window.verSimulado = async (id) => { await ver(id); $('simDetalle').scrollIntoView(); };
+  window.verSimulado = async (id) => { location.hash = 'descubrir/sim'; await ver(id); $('simDetalle').scrollIntoView(); };
+  window.tablaSim = async (ids) => tablaComparar(await Promise.all(ids.map((id) => api(`/api/ojeador/simulacion/jugadores/${id}`))));
 })();
