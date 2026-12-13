@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administración · Peloteros</title>
+  <link rel="stylesheet" href="/tema.css">
+  <style>
+    .app { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; max-width: 1280px; margin: 0 auto; padding: 18px 16px 40px; }
+    .menu { position: sticky; top: 12px; align-self: start; display: grid; gap: 4px; }
+    .menu a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--texto); text-decoration: none; font-weight: 600; }
+    .menu a:hover { background: var(--superficie); }
+    .menu a[aria-current] { background: var(--acento); color: var(--sobre-acento); }
+    .menu .ico { width: 1.4em; text-align: center; }
+    .menu hr { border: 0; border-top: 1px solid var(--borde); margin: 8px 0; }
+    main { min-width: 0; }
+    .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .cab h1 { margin: 0; font-size: 24px; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .cab .btn { padding: 8px 14px; }
+    .buscar { flex: 1 1 220px; max-width: 360px; }
+    .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+    .tarjeta-eq { display: flex; align-items: center; gap: 12px; padding: 14px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; color: var(--texto); text-decoration: none; min-width: 0; }
+    .tarjeta-eq:hover { border-color: var(--acento); }
+    .tarjeta-eq strong { display: block; overflow-wrap: anywhere; }
+    .tarjeta-eq small { color: var(--suave); }
+    .tarjeta-eq.archivado { opacity: .6; }
+    .escudo { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: contain; background: #fff; display: grid; place-items: center; color: var(--sobre-acento); font-weight: 800; font-size: 14px; }
+    .escudo.g { width: 76px; height: 76px; font-size: 22px; }
+    .escudo.p { width: 24px; height: 24px; font-size: 9px; }
+    .accesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+    .acceso { display: grid; gap: 6px; padding: 16px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; color: var(--texto); text-decoration: none; }
+    .acceso:hover { border-color: var(--acento); }
+    .acceso .ico { font-size: 22px; }
+    .acceso b { color: var(--acento); font-size: 22px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-bottom: 16px; }
+    .kpi { background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: 14px; min-width: 0; }
+    .kpi span { display: block; font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .4px; }
+    .kpi b { display: block; font-size: 28px; color: var(--acento); line-height: 1.15; overflow-wrap: anywhere; }
+    .kpi b.txt { font-size: 18px; }
+    .kpi small { display: block; color: var(--suave); font-size: 12px; margin-top: 2px; }
+    .cabecera-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 18px; margin-bottom: 14px; border-radius: 16px; background: linear-gradient(120deg, var(--superficie-2), var(--superficie)); border: 1px solid var(--borde); }
+    .cabecera-eq h1 { margin: 0; font-size: 26px; overflow-wrap: anywhere; }
+    .cabecera-eq .datos { flex: 1 1 200px; min-width: 0; }
+    .cabecera-eq .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    .modo { display: inline-flex; border: 1px solid var(--borde); border-radius: 99px; padding: 3px; gap: 2px; background: var(--fondo); }
+    .modo button { border: 0; background: none; color: var(--texto); padding: 6px 14px; border-radius: 99px; font-weight: 600; }
+    .modo button[aria-pressed="true"] { background: var(--acento); color: var(--sobre-acento); }
+    .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+    .caja h2 { font-size: 17px; margin: 0 0 10px; }
+    .caja { min-width: 0; }
+    .tabla { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: middle; }
+    th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    table.ancha { min-width: 820px; }
+    table.ancha td:first-child { min-width: 300px; }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    td .btn { padding: 5px 10px; font-size: 13px; margin: 2px 0; }
+    .partido-mini { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .partido-mini .marcador { font-weight: 800; color: var(--acento); min-width: 3.2em; text-align: center; }
+    .grafico svg { width: 100%; height: auto; display: block; }
+    .grafico text { fill: var(--suave); font-size: 11px; font-family: var(--fuente); }
+    .leyenda { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--suave); margin-top: 6px; }
+    .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+    .vacio { padding: 18px; text-align: center; color: var(--suave); border: 1px dashed var(--borde); border-radius: 12px; }
+    .etiqueta { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--suave); white-space: nowrap; }
+    .etiqueta.sim { border-color: var(--aviso); color: var(--aviso); }
+    .etiqueta.ok { border-color: var(--exito); color: var(--exito); }
+    .etiqueta.no { border-color: var(--error); color: var(--error); }
+    .copas { display: flex; flex-wrap: wrap; gap: 6px; }
+    dialog { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: 16px; width: min(480px, calc(100% - 24px)); padding: 20px; }
+    dialog::backdrop { background: rgba(3, 10, 20, .7); }
+    dialog h2 { margin-top: 0; font-size: 19px; }
+    .acciones-form { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+    .item { padding: 12px 0; border-bottom: 1px solid var(--borde); display: grid; gap: 4px; font-size: 14px; }
+    .item .botones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .item input { flex: 1 1 180px; }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; padding-top: 8px; }
+      .menu { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: thin; }
+      .menu a { flex: none; padding: 8px 12px; background: var(--superficie); }
+      .menu hr { display: none; }
+      .cabecera-eq { padding: 14px; }
+      .escudo.g { width: 56px; height: 56px; }
+      .cabecera-eq h1 { font-size: 21px; }
+      .kpi b { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+<header class="barra-top"><div class="in"><a class="marca" href="/admin">PELOTEROS</a><strong>Administración</strong><span class="espacio"></span><a class="btn btn-2" href="/torneo" target="_blank" rel="noopener">Ver portal</a><button class="btn btn-2" type="button" id="salir">Cerrar sesión</button></div></header>
+<div class="app">
+  <nav class="menu" id="menu" aria-label="Secciones de administración"></nav>
+  <main>
+    <p class="mensaje" id="mensaje" role="alert"></p>
+    <div id="vista" aria-live="polite"><p class="nota">Cargando…</p></div>
+  </main>
+</div>
+<dialog id="dialogo"><form id="formDialogo" method="dialog"></form></dialog>
+<script src="/admin.js"></script>
+</body>
+</html>

@@ -43,16 +43,22 @@ async function main() {
     const { rows } = await c.query("SELECT e.id, e.nombre FROM equipos e JOIN ligas l ON l.id = e.liga_id WHERE l.nombre = 'Liga Deportiva Barrial Pomasqui'");
     const id = new Map(rows.map((e) => [e.nombre, e.id]));
     const fuera = new Set();
-    await c.query('DELETE FROM liga_partidos');
+    // Se actualiza cada partido en su sitio (no se borran): así conservan sus enlaces de transmisión y sus visitas.
+    // Los que la liga ya no publica se eliminan al final.
+    const vistos = [];
     let guardados = 0;
     for (const p of partidos.values()) {
       const l = id.get(p.local), v = id.get(p.visita);
       if (!l || !v) { if (!l) fuera.add(p.local); if (!v) fuera.add(p.visita); continue; } // equipos que ya no están en la categoría
       const { rows: [nuevo] } = await c.query(
         `INSERT INTO liga_partidos (etapa, numero, local_id, visita_id, fecha, hora, cancha, goles_local, goles_visita)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         ON CONFLICT (etapa, numero, local_id, visita_id) DO UPDATE SET fecha = $5, hora = $6, cancha = $7, goles_local = $8, goles_visita = $9
+         RETURNING id`,
         [p.etapa, p.numero, l, v, p.fecha ?? null, p.hora ?? null, p.cancha ?? null, p.golesLocal ?? null, p.golesVisita ?? null]);
       guardados++;
+      vistos.push(nuevo.id);
+      await c.query('DELETE FROM liga_partido_jugadores WHERE partido_id = $1', [nuevo.id]); // la ficha se vuelve a cargar entera
       for (const [i, lista] of (p.jugadores ?? []).entries()) {
         for (const j of lista) {
           await c.query(`INSERT INTO liga_partido_jugadores (partido_id, equipo_id, codigo, nombre, goles, amarillas, rojas)
@@ -60,6 +66,8 @@ async function main() {
         }
       }
     }
+    await c.query('DELETE FROM liga_partidos WHERE NOT (id = ANY($1))', [vistos]);
+    await c.query('INSERT INTO canchas (nombre) SELECT DISTINCT cancha FROM liga_partidos WHERE cancha IS NOT NULL ON CONFLICT (nombre) DO NOTHING');
     for (const t of tablas.posiciones) {
       if (!id.has(t.nombre)) continue;
       await c.query(`INSERT INTO posiciones (equipo_id, etapa, pj, pg, pe, pp, gf, gc, pts) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)

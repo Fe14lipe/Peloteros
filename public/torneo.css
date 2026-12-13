@@ -91,3 +91,6 @@ a.con-escudo:hover { text-decoration: underline; }
 .estrellas { color: var(--acento); letter-spacing: 1px; white-space: nowrap; }
 .estrellas .vacias { opacity: .35; }
 .cantera { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; color: var(--aviso); border: 1px dashed var(--aviso); border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
+/* Transmisión y ubicación del partido */
+.acciones-partido { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.acciones-partido .btn { overflow-wrap: anywhere; }

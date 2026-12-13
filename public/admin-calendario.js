@@ -32,7 +32,7 @@
     const estado = (t) => (t.en_curso ? (t.jugadas ? `en curso, jornada ${t.jugadas} de ${t.jornadas}` : 'sin empezar') : 'cerrada');
     $('selTemporada').innerHTML = temporadas.map((t) => `<option value="${t.temporada}">${t.anio} · Temporada ${t.temporada} (${estado(t)})</option>`).join('');
     $('selAnio').innerHTML = [...new Set(temporadas.map((t) => t.anio))].sort().map((a) => `<option>${a}</option>`).join('');
-    $('selTemporada').value = String(elegida ?? actual.temporada);
+    $('selTemporada').value = String(temporadas.some((t) => t.temporada === elegida) ? elegida : actual.temporada);
     $('historial').innerHTML = temporadas.some((t) => !t.en_curso)
       ? `<table><thead><tr><th>Año</th><th>Temporada</th><th>Campeón</th><th>Mejor joven promesa</th><th></th></tr></thead><tbody>${temporadas.filter((t) => !t.en_curso).map((t) => `
         <tr><td>${t.anio}</td><td>${t.temporada}</td><td>${esc(t.campeon)}</td><td>${t.promesa ? esc(t.promesa) : '<span class="nota">Vacante</span>'}</td>
@@ -245,5 +245,5 @@
   });
   $('salirAdmin').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/admin/login'; });
 
-  cargarTemporadas().then(async () => { if ((await api('/api/admin/simulacion/progreso')).estado === 'en_curso') seguirProgreso(); }).catch(() => {});
+  cargarTemporadas(Number(new URLSearchParams(location.search).get('temporada')) || undefined).then(async () => { if ((await api('/api/admin/simulacion/progreso')).estado === 'en_curso') seguirProgreso(); }).catch(() => {});
 })();

@@ -47,7 +47,8 @@ const semillaDe = (temporada) => (temporada === 1 ? 'maxima' : `maxima-${tempora
 
 const equiposMaxima = async (c = db) => (await c.query(
   `SELECT e.id, e.nombre, e.logo FROM equipos e JOIN ligas l ON l.id = e.liga_id
-   WHERE l.nombre = 'Liga Deportiva Barrial Pomasqui' ORDER BY e.id`)).rows;
+   WHERE l.nombre = 'Liga Deportiva Barrial Pomasqui' AND NOT e.archivado
+     AND (SELECT count(*) FROM jugadores j WHERE j.equipo_id = e.id AND NOT j.archivado) >= 11 ORDER BY e.id`)).rows; // con plantilla suficiente para jugar
 
 // Instantánea de equipos y plantillas de la liga real en este momento, más la cantera FICTICIA con los atributos
 // que conserva de temporadas anteriores (fecha de nacimiento y potencial del escenario: con ellos sí hay desarrollo).

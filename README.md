@@ -78,6 +78,20 @@ Las cuentas `*@peloteros.demo` son de demostración: no uses esas claves en prod
 
 Registro, verificación de correo, recuperación de contraseña y cuentas de prueba: [docs/CUENTAS.md](docs/CUENTAS.md).
 
+### Panel de administración (`/admin`)
+
+Al iniciar sesión, la administración entra directo a su panel. Cada sección abre su propia vista:
+
+- **Equipos:** tarjetas con buscador. Cada equipo tiene su dashboard con plantilla, posición, partidos, último y próximo partido, evolución por jornada y estadísticas, y un selector *Liga real / Simulación* que nunca mezcla cifras. Las **copas simuladas** se cuentan desde las temporadas simuladas cerradas, una por temporada. Los títulos oficiales aparecen vacíos porque la liga no publica ese historial.
+- **Jugadores:** primero se elige un equipo; desde ahí se agrega, edita, transfiere o archiva un jugador.
+- **Canchas:** nombre, descripción y enlace de ubicación validado (Google Maps, OpenStreetMap, Waze o Apple Maps). Sin enlace, el portal muestra «Ubicación no disponible».
+- **Partidos y enlaces:** un enlace de YouTube o Facebook por partido, validado en el servidor. El portal muestra «Ver transmisión» (`/transmision/:id`) o «Transmisión no disponible».
+- **Temporadas**, **Ojeadores**, **Solicitudes** y **Auditoría**.
+
+**Visitas:** se guardan en la tabla `visitas`, sin usuario ni IP. Se cuentan tres cosas: la apertura de la página de un equipo, la de un partido real y el clic en «Ver transmisión». Un clic no significa que se haya visto la transmisión.
+
+Equipos, jugadores y canchas se **archivan**, no se borran: conservan su historial.
+
 ## Arquitectura MVC
 
 | Componente | Archivo | Responsabilidad |

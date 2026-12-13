@@ -14,6 +14,7 @@ router.get('/', (req, res) => (inicio(req.session) ? res.redirect(inicio(req.ses
 router.get(['/login.html', '/index.html'], (req, res) => res.redirect('/'));
 
 router.get('/torneo', (req, res) => vista(res, 'torneo.html')); // público, con o sin sesión
+router.get('/transmision/:id', (req, res, next) => require('../controllers/admin').transmision(req, res).catch(next)); // cuenta el clic y redirige
 router.get(['/futbolista', '/futbolista/acceso', '/futbolista/registro'], (req, res) => res.redirect('/torneo')); // enlaces antiguos
 router.get('/ojeador/acceso', (req, res) => vista(res, 'acceso.html'));
 router.get('/ojeador/registro', (req, res) => vista(res, 'registro.html'));
@@ -30,7 +31,7 @@ const panel = (rol, archivo, acceso) => (req, res) => {
   if (req.session.uid && req.session.correoOk === false) return res.redirect('/verificacion');
   vista(res, archivo);
 };
-router.get('/admin', panel('admin', 'index.html', '/admin/login'));
+router.get('/admin', panel('admin', 'admin.html', '/admin/login')); // views/index.html (panel social antiguo) ya no se sirve
 router.get('/admin/cuentas', panel('admin', 'admin-cuentas.html', '/admin/login'));
 router.get('/admin/gestion', panel('admin', 'admin-gestion.html', '/admin/login'));
 router.get('/admin/calendario', panel('admin', 'admin-calendario.html', '/admin/login'));

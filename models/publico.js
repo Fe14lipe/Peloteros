@@ -8,8 +8,11 @@ const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, j.revisar, j.origen,
 
 // Partidos de la liga real (importados). El código de la liga solo sirve para enlazar con la nómina: nunca sale de aquí.
 const PARTIDO = `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, p.cancha, p.goles_local, p.goles_visita,
-  l.id AS local_id, l.nombre AS local, l.logo AS local_logo, v.id AS visita_id, v.nombre AS visita, v.logo AS visita_logo
-  FROM liga_partidos p JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id`;
+  l.id AS local_id, l.nombre AS local, l.logo AS local_logo, v.id AS visita_id, v.nombre AS visita, v.logo AS visita_logo,
+  (pe.id IS NOT NULL) AS transmision, pe.plataforma, c.descripcion AS cancha_descripcion, c.ubicacion_url
+  FROM liga_partidos p JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id
+  LEFT JOIN partido_enlaces pe ON pe.partido_id = p.id AND pe.activo
+  LEFT JOIN canchas c ON c.nombre = p.cancha AND NOT c.archivada`;
 exports.partidos = () => q(`${PARTIDO} ORDER BY p.etapa DESC, p.numero, p.fecha, p.hora, p.id`); // Segunda Etapa primero
 exports.partido = async (id) => (await q(`${PARTIDO} WHERE p.id = $1`, [id]))[0];
 exports.participaciones = (partidoId) => q(
@@ -26,7 +29,7 @@ exports.totales = () => q(
 
 exports.equipos = () => q(
   `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado'
-   WHERE ${LIGA} GROUP BY e.id ORDER BY e.nombre`);
+   WHERE ${LIGA} AND NOT e.archivado GROUP BY e.id ORDER BY e.nombre`);
 exports.equipo = async (id) => (await q(`SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado FROM equipos e WHERE ${LIGA} AND e.id = $1`, [id]))[0];
 exports.plantilla = (equipoId) => q(`${JUGADOR} AND e.id = $1 AND NOT j.archivado ORDER BY j.nombre`, [equipoId]);
 exports.jugador = async (id) => (await q(`${JUGADOR} AND j.id = $1`, [id]))[0];

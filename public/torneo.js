@@ -141,6 +141,10 @@
         tabla([['Jugador'], ['Goles', N], ['TA', N], ['TR', N]], lista.map((j) => [j.jugador_id ? `<a href="#jugador/${j.jugador_id}">${esc(j.nombre)}</a>` : esc(j.nombre), j.goles || '', j.amarillas || '', j.rojas || ''])));
       return { titulo: `${p.local} ${marcadorDe({ marcador })} ${p.visita}`, padre: ['resultados', 'Resultados'], html:
         caja('', partido({ ...p, marcador, pie: esc([`${p.etapa} · Fecha ${p.numero}`, p.fecha, p.hora, p.cancha].filter(Boolean).join(' · ')) }))
+        + caja('Transmisión y cancha', `<div class="acciones-partido">
+          ${p.transmision ? `<a class="btn" href="/transmision/${p.id}" target="_blank" rel="noopener">Ver transmisión${p.plataforma ? ` en ${p.plataforma === 'youtube' ? 'YouTube' : 'Facebook'}` : ''}</a>` : '<span class="nota">Transmisión no disponible</span>'}
+          ${p.ubicacion_url ? `<a class="btn btn-2" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación${p.cancha ? ` · ${esc(p.cancha_descripcion || p.cancha)}` : ''}</a>` : `<span class="nota">${p.cancha ? `${esc(p.cancha_descripcion || p.cancha)} · ` : ''}Ubicación no disponible</span>`}</div>
+          ${p.transmision ? '<p class="nota pie-caja">Se abre el enlace registrado por la administración en otra pestaña; Peloteros no comprueba si está en vivo.</p>' : ''}`)
         + `<div class="columnas">${plantilla(p.local, p.local_logo, p.plantillas[0])}${plantilla(p.visita, p.visita_logo, p.plantillas[1])}</div>` };
     },
     async estadisticas() {
@@ -304,7 +308,13 @@
       $('mensaje').textContent = e.message || 'No se pudo cargar';
     }
   }
-  window.addEventListener('hashchange', () => { window.scrollTo(0, 0); pintar(); });
+  // Visitas: solo al abrir la página de un equipo o de un partido real (no en las actualizaciones en vivo). Sin datos personales.
+  const contarVisita = () => {
+    const { fuente, vista, args } = leer();
+    const tipo = vista === 'equipo' ? 'equipo' : vista === 'partido' && fuente !== 'sim' ? 'partido' : null;
+    if (tipo && args[0]) fetch('/api/publico/visitas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, id: args[0] }), keepalive: true }).catch(() => {});
+  };
+  window.addEventListener('hashchange', () => { window.scrollTo(0, 0); pintar(); contarVisita(); });
 
   // --- En vivo: cuando la administración confirma un cambio se vuelve a consultar (sin recargar la página ni mover el scroll) ---
   const refrescar = () => { cache.clear(); pintar(); };
@@ -314,4 +324,5 @@
   // Alternativa si la conexión en vivo cae: consulta periódica hasta que EventSource reconecte solo
   setInterval(() => { if (vivo.readyState !== EventSource.OPEN) { refrescar(); cuenta(); } }, 60000);
   cuenta().then(pintar);
+  contarVisita();
 })();

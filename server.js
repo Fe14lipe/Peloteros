@@ -80,6 +80,7 @@ app.use('/api', require('./middleware/origen').verificarOrigen);
 app.use('/api', require('./routes/publico')); // portal del torneo, sin sesión
 app.use('/api', require('./routes/cuentas'));
 app.use('/api', require('./routes/gestion'));
+app.use('/api', require('./routes/admin'));
 app.use('/api', require('./routes/ojeadores'));
 
 // CRUD protegido (Express 4 no captura errores async: wrap -> 500 en vez de caer el servidor)

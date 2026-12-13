@@ -6,8 +6,8 @@ const LIGA = "liga_id = (SELECT id FROM ligas WHERE nombre = 'Liga Deportiva Bar
 const JUGADOR = 'SELECT id, nombre, posicion, equipo_id, origen, archivado FROM jugadores';
 
 exports.equipos = () => q(
-  `SELECT e.id, e.nombre, e.sigla, e.logo, count(j.id) FILTER (WHERE NOT j.archivado)::int AS activos, count(j.id) FILTER (WHERE j.archivado)::int AS archivados
-   FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND j.origen <> 'simulado' WHERE e.${LIGA} GROUP BY e.id ORDER BY e.nombre`);
+  `SELECT e.id, e.nombre, e.sigla, e.logo, e.archivado, count(j.id) FILTER (WHERE NOT j.archivado)::int AS activos, count(j.id) FILTER (WHERE j.archivado)::int AS archivados
+   FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND j.origen <> 'simulado' WHERE e.${LIGA} GROUP BY e.id ORDER BY e.archivado, e.nombre`);
 exports.equipo = async (id) => (await q(`SELECT id, nombre, sigla FROM equipos WHERE ${LIGA} AND id = $1`, [id]))[0];
 exports.guardarEquipo = async (id, { nombre, sigla }) => (await q(
   `UPDATE equipos SET nombre = $2, sigla = $3 WHERE ${LIGA} AND id = $1 RETURNING id, nombre, sigla`, [id, nombre, sigla]))[0];
