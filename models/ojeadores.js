@@ -25,7 +25,8 @@ exports.buscar = async (usuarioId, { texto, equipoId, grupo, limite, desplazamie
   if (equipoId) { p.push(equipoId); cond.push(`j.equipo_id = $${p.length}`); }
   if (grupo) { p.push(grupo); cond.push(`j.posicion IN (SELECT unnest(CASE $${p.length}::text WHEN 'POR' THEN ARRAY['POR'] WHEN 'DEF' THEN ARRAY['DEF','DFC','LD','LI']
     WHEN 'MED' THEN ARRAY['MED','MCD','MC','MCO'] ELSE ARRAY['DEL','ED','EI','DC'] END))`); }
-  const donde = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
+  cond.push('NOT j.archivado');
+  const donde = `WHERE ${cond.join(' AND ')}`;
   const from = `FROM jugadores j JOIN equipos e ON e.id = j.equipo_id ${donde}`;
   const total = (await q(`SELECT count(*)::int AS n ${from}`, p))[0].n;
   const filas = await q(`SELECT ${cols('$' + (p.length + 1))} ${from} ORDER BY j.nombre LIMIT ${limite} OFFSET ${desplazamiento}`, [...p, usuarioId]);

@@ -26,9 +26,29 @@ const users = [{ username: ADMIN_USER, password: ADMIN_PASSWORD_HASH }]; // la c
 app.use(express.json());
 const prod = process.env.NODE_ENV === 'production';
 if (prod) app.set('trust proxy', 1); // detrás del proxy HTTPS de Render
-app.use(session({ secret: SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'lax', secure: prod } }));
+// Dos sesiones independientes en el mismo navegador: portal (ojeadores) y administración. Cada una tiene su cookie y su
+// almacén, así que iniciar o cerrar una no toca la otra. La ruta decide cuál se usa; la autorización sigue en cada endpoint.
+const opcionesSesion = { secret: SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'lax', secure: prod } };
+const sesionPortal = session({ ...opcionesSesion, name: 'peloteros.portal' });
+const sesionAdmin = session({ ...opcionesSesion, name: 'peloteros.admin' });
+// /admin…, /api/admin… y la API antigua del panel de administración (index.html)
+const RUTA_ADMIN = /^\/(admin(\/|$)|api\/(admin|login|logout|liga|yo|publicaciones|equipos|ligas|jugadores|paises|streams|convocatorias|postulaciones)(\/|$))/;
+app.use((req, res, next) => {
+  req.esAdmin = RUTA_ADMIN.test(req.path);
+  (req.esAdmin ? sesionAdmin : sesionPortal)(req, res, next);
+});
 
 app.use(require('./middleware/vigencia'));
+
+// Avisos en vivo: el portal se suscribe y, cuando la administración confirma un cambio, vuelve a consultar los datos
+const Eventos = require('./services/eventos');
+app.get('/api/eventos', Eventos.suscribir);
+app.use((req, res, next) => {
+  if (req.esAdmin && req.method !== 'GET' && !/\/(login|logout)$/.test(req.path)) {
+    res.on('finish', () => { if (res.statusCode < 400) Eventos.emitir('torneo'); }); // la respuesta sale tras el COMMIT
+  }
+  next();
+});
 
 // Protege rutas: sin sesión -> 401 (API) o redirige al login (páginas)
 const requireAuth = (req, res, next) => {
@@ -111,7 +131,11 @@ require('./models/db')
 // Manejo central de errores: nunca se filtra el detalle interno al cliente
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   // un JSON mal formado trae el cuerpo dentro del error (podría incluir una contraseña): no se registra
-  if (err.type !== 'entity.parse.failed') console.error(err);
+  if (err.type !== 'entity.parse.failed') {
+    console.error(err);
+    // visible para la administración en la auditoría: ruta y mensaje, nunca el cuerpo de la petición
+    require('./models/auditoria').registrar(req, 'error_servidor', 'ruta', null, { metodo: req.method, ruta: req.path, mensaje: String(err.message).slice(0, 200) });
+  }
   if (res.headersSent) return next(err);
   res.status(err.type === 'entity.parse.failed' ? 400 : 500).json({ error: err.type === 'entity.parse.failed' ? 'JSON inválido' : 'Error del servidor' });
 });

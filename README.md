@@ -160,6 +160,27 @@ npm start
 
 > MD5 se usa porque lo exige la actividad. En un proyecto real se recomienda `bcrypt`.
 
+### Portal y administración en dos pestañas del mismo navegador
+
+| Pestaña | URL | Acceso | Cookie de sesión |
+|---|---|---|---|
+| Portal del torneo + herramientas del ojeador | `/torneo` (scouting en `/ojeador`) | `/ojeador/acceso` (`POST /api/auth/login`) | `peloteros.portal` |
+| Administración | `/admin`, `/admin/gestion`, `/admin/cuentas` | `/admin/login` (`POST /api/login` o `POST /api/admin/auth/login`) | `peloteros.admin` |
+
+- Cada sesión tiene su cookie y su almacén (`server.js`): iniciar o cerrar una no toca la otra, y cada inicio de sesión regenera su id.
+  La ruta decide qué sesión se usa (`/admin…`, `/api/admin…` y la API antigua del panel); la autorización por rol se sigue comprobando en cada endpoint.
+- El acceso del portal no admite cuentas de administrador y el de administración solo las admite.
+- Sin sesión, el portal es público. Con un ojeador aprobado añade su tema de club, novedades, «Mi scouting» y, en cada perfil de jugador,
+  el enlace a su informe privado (preselección, comparación, costos, solicitudes). Las notas y procesos se filtran en el servidor.
+- **En vivo** (`GET /api/eventos`, Server-Sent Events, `services/eventos.js`): tras cada cambio confirmado de la administración se avisa
+  «torneo» a todos y el portal vuelve a consultar sin recargar; las novedades avisan solo a sus destinatarios. Los avisos no llevan datos.
+  Si la conexión cae, EventSource reconecta y mientras tanto se consulta cada 30–60 s.
+- **Datos oficiales** (Gestión → *Equipos y plantillas de Máxima*): editar equipos y jugadores, agregar y archivar. Archivar no borra
+  partidos, estadísticas, procesos ni novedades (migración `011`); `DELETE /api/jugadores/:id` también archiva. Todo queda en la auditoría,
+  junto con los errores del servidor (`error_servidor`).
+- **Simulación**: solo administración. Dos avances simultáneos de la misma jornada → uno se aplica y el otro recibe 409; los botones se bloquean
+  mientras corre y el portal se actualiza al confirmarse.
+
 ## API REST
 
 | Método | Ruta | Acción | Protegida |

@@ -91,3 +91,13 @@ exports.dejar = async (req, res) => {
 };
 
 exports.seguimiento = async (req, res) => res.json((await Ojeador.seguimiento(req.session.uid)).map((j) => ({ ...publico(j), nivel: j.nivel, desde: j.creado_en })));
+
+// Estado de la sesión del PORTAL para la cabecera unificada. Sin sesión de ojeador responde { ojeador: null } (no es un error).
+// Nunca refleja la sesión de administración: esa vive en otra cookie.
+exports.sesionPortal = async (req, res) => {
+  const p = req.session?.rol === 'ojeador' && await Ojeador.perfil(req.session.uid);
+  if (!p || p.estado !== 'activo') return res.json({ ojeador: null });
+  const verificado = p.verificacion === 'verificado' && req.session.correoOk !== false;
+  res.json({ ojeador: { nombre: p.nombre, club: p.club, tema: temas[p.club_catalogo] ?? null, demo: p.es_demo, verificado,
+    no_leidas: verificado ? await require('../models/novedades').noLeidas(p.id) : 0 } });
+};

@@ -151,3 +151,64 @@ exports.parametros = async (req, res) => {
   await Auditoria.registrar(req, 'parametros_alertas', 'parametros', null, valor);
   res.json({ ok: true });
 };
+
+// --- Datos oficiales: equipos y plantillas de Máxima. Cada cambio queda en la auditoría con el antes y el después. ---
+const Datos = require('../models/datos');
+const POSICIONES = ['POR', 'DEF', 'MED', 'DEL', 'DFC', 'LD', 'LI', 'MCD', 'MC', 'MCO', 'ED', 'EI', 'DC']; // las mismas que admite la base
+function validarJugador(b) {
+  const d = { nombre: texto(b.nombre, 81), posicion: b.posicion, equipoId: idValido(b.equipo_id) };
+  if (d.nombre.length < 3 || d.nombre.length > 80) return { error: 'El nombre debe tener entre 3 y 80 caracteres' };
+  if (!POSICIONES.includes(d.posicion)) return { error: 'Posición inválida' };
+  if (!d.equipoId) return { error: 'Selecciona un equipo' };
+  return { d };
+}
+async function equipoDeMaxima(res, id) {
+  if (await Datos.equipo(id)) return true;
+  res.status(400).json({ error: 'El equipo no pertenece a Máxima' });
+  return false;
+}
+
+exports.datosEquipos = async (req, res) => res.json(await Datos.equipos());
+exports.datosPlantilla = async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id || !(await Datos.equipo(id))) return res.status(404).json({ error: 'No existe' });
+  res.json(await Datos.plantilla(id));
+};
+exports.guardarEquipo = async (req, res) => {
+  const id = idValido(req.params.id), nombre = texto(req.body.nombre, 81), sigla = texto(req.body.sigla, 11).toUpperCase();
+  if (nombre.length < 3 || nombre.length > 80) return res.status(400).json({ error: 'El nombre debe tener entre 3 y 80 caracteres' });
+  if (sigla.length < 2 || sigla.length > 10) return res.status(400).json({ error: 'La sigla debe tener entre 2 y 10 caracteres' });
+  const antes = id && await Datos.equipo(id);
+  if (!antes) return res.status(404).json({ error: 'No existe' });
+  const e = await Datos.guardarEquipo(id, { nombre, sigla });
+  await Auditoria.registrar(req, 'equipo_editado', 'equipo', id, { antes, despues: e });
+  res.json(e);
+};
+exports.crearJugador = async (req, res) => {
+  const { d, error } = validarJugador(req.body);
+  if (error) return res.status(400).json({ error });
+  if (!(await equipoDeMaxima(res, d.equipoId))) return;
+  const j = await Datos.crearJugador(d);
+  await Auditoria.registrar(req, 'jugador_creado', 'jugador', j.id, { despues: j });
+  res.status(201).json(j);
+};
+exports.guardarJugador = async (req, res) => {
+  const id = idValido(req.params.id);
+  const { d, error } = validarJugador(req.body);
+  if (error) return res.status(400).json({ error });
+  const antes = id && await Datos.jugador(id);
+  if (!antes) return res.status(404).json({ error: 'No existe' });
+  if (!(await equipoDeMaxima(res, d.equipoId))) return;
+  const j = await Datos.guardarJugador(id, d);
+  await Auditoria.registrar(req, antes.equipo_id === j.equipo_id ? 'jugador_editado' : 'jugador_cambio_equipo', 'jugador', id, { antes, despues: j });
+  res.json(j);
+};
+// Archivar en vez de borrar: sale de la plantilla visible y de las próximas temporadas simuladas, pero conserva todo su historial
+exports.archivarJugador = async (req, res) => {
+  const id = idValido(req.params.id);
+  if (typeof req.body.archivado !== 'boolean') return res.status(400).json({ error: 'Indica si se archiva o se reactiva' });
+  const j = id && await Datos.archivar(id, req.body.archivado);
+  if (!j) return res.status(404).json({ error: 'No existe' });
+  await Auditoria.registrar(req, j.archivado ? 'jugador_archivado' : 'jugador_reactivado', 'jugador', id);
+  res.json(j);
+};

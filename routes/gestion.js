@@ -28,6 +28,12 @@ router.get('/admin/simulacion', admin, w(G.simulacion));
 router.post('/admin/simulacion/avanzar', admin, w(G.avanzarSimulacion));
 router.post('/admin/simulacion/reiniciar', admin, w(G.reiniciarSimulacion));
 router.post('/admin/parametros', admin, w(G.parametros));
+router.get('/admin/datos/equipos', admin, w(G.datosEquipos));
+router.put('/admin/datos/equipos/:id', admin, w(G.guardarEquipo));
+router.get('/admin/datos/equipos/:id/jugadores', admin, w(G.datosPlantilla));
+router.post('/admin/datos/jugadores', admin, w(G.crearJugador));
+router.put('/admin/datos/jugadores/:id', admin, w(G.guardarJugador));
+router.post('/admin/datos/jugadores/:id/archivo', admin, w(G.archivarJugador));
 router.post('/admin/novedades/prueba', admin, w(require('../controllers/panel').eventoPrueba));
 
 module.exports = router;

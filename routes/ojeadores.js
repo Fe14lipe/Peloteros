@@ -7,6 +7,7 @@ const router = express.Router();
 const w = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const soloOjeador = requiereRol('ojeador');
 
+router.get('/portal/sesion', w(O.sesionPortal)); // sin sesión: { ojeador: null }
 router.get('/ojeador/perfil', soloOjeador, w(O.perfil));
 router.put('/ojeador/preferencias', soloOjeador, w(O.preferencias));
 

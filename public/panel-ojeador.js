@@ -290,6 +290,17 @@
   window.abrirFicha = ficha;
   window.cargarPanel = async () => {
     await Promise.all([panel(), novedades(true)]);
-    setInterval(() => novedades(false).catch(() => {}), 20000); // ponytail: sondeo cada 20 s; usar SSE si hiciera falta tiempo real
+    // En vivo (SSE): el aviso no trae datos; se vuelven a pedir con esta sesión. Solo se refresca el resumen: la ficha,
+    // la comparación y los formularios abiertos no se tocan (se ofrece actualizarlos).
+    const vivo = new EventSource('/api/eventos');
+    vivo.addEventListener('novedades', () => novedades(false).catch(() => {}));
+    vivo.addEventListener('torneo', () => {
+      panel().catch(() => {});
+      if (!$('ficha').hidden && actual && !$('ficha').querySelector('.hay-cambios')) {
+        $('ficha').insertAdjacentHTML('afterbegin', `<p class="aviso hay-cambios" role="status">Hay datos nuevos del torneo. <button class="linea" data-ficha="${actual}">Actualizar ficha</button></p>`);
+      }
+    });
+    // Alternativa si la conexión en vivo cae: sondeo cada 30 s hasta que EventSource reconecte solo
+    setInterval(() => { if (vivo.readyState !== EventSource.OPEN) novedades(false).catch(() => {}); }, 30000);
   };
 })();

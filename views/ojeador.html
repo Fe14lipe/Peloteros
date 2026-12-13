@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel del ojeador · Peloteros</title>
   <link rel="stylesheet" href="/tema.css">
+  <link rel="stylesheet" href="/torneo.css">
   <link rel="stylesheet" href="/temas-club.css">
   <style>
     :root { --verde: var(--fondo); --verde2: var(--superficie-2); --oro: var(--acento); --crema: var(--fondo); --rojo: var(--error); }
@@ -68,15 +69,20 @@
 </head>
 <body>
 <header><div class="in">
-  <span class="logo">Peloteros<b>.</b></span>
+  <a class="marca" href="/torneo">PELOTEROS</a>
   <span class="demo" id="etiqueta" hidden>Ojeador ficticio — cuenta de demostración</span>
   <span class="insignia" id="insignia" hidden></span>
   <span class="espacio"></span>
   <button class="linea" id="campana" aria-label="Novedades">Novedades <span id="nBadge" hidden>0</span></button>
-  <a href="/torneo" style="color:var(--acento)">Torneo</a>
   <span id="quien"></span>
   <button class="linea" id="salir">Cerrar sesión</button>
-</div></header>
+</div>
+<!-- Mismo menú que el portal: el scouting es una sección más del torneo para el ojeador -->
+<nav class="secciones" aria-label="Secciones del torneo">
+  <a href="/torneo#inicio">Inicio</a><a href="/torneo#equipos">Equipos</a><a href="/torneo#posiciones">Posiciones</a><a href="/torneo#proxima">Próxima fecha</a>
+  <a href="/torneo#goleadores">Goleadores</a><a href="/torneo#resultados">Resultados</a><a href="/torneo#fixture">Fixture</a><a href="/torneo#sancionados">Sancionados</a>
+  <a href="/torneo#estadisticas">Estadísticas</a><a class="scouting" href="/ojeador" aria-current="page">Mi scouting</a>
+</nav></header>
 
 <main>
   <section class="box" id="bNovedades" hidden>
@@ -288,12 +294,20 @@
   });
   $('salir').addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/'; });
 
+  // Enlaces desde el portal: #ficha/ID abre el informe del jugador y #novedades el centro de novedades
+  async function irAlEnlace() {
+    const destino = location.hash.match(/^#ficha\/(\d+)$/);
+    if (destino) await window.abrirFicha(Number(destino[1]));
+    else if (location.hash === '#novedades' && $('bNovedades').hidden) $('campana').click();
+  }
   (async () => {
     await cargarPerfil();
     if (verificado) {
       const eq = await api('/api/ojeador/equipos');
       $('equipo').innerHTML += eq.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
       await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion(), window.cargarPanel()]);
+      await irAlEnlace();
+      window.addEventListener('hashchange', irAlEnlace); // también si el enlace cambia sin recargar la página
     }
     await cargarSeguimiento();
   })();

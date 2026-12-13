@@ -6,12 +6,13 @@
   <title>Torneo · Peloteros</title>
   <link rel="stylesheet" href="/tema.css">
   <link rel="stylesheet" href="/torneo.css">
+  <link rel="stylesheet" href="/temas-club.css">
 </head>
 <body>
 <header class="cab">
   <div class="cab-in">
     <a class="marca" href="/">PELOTEROS</a><span class="espacio"></span>
-    <a class="btn btn-2" href="/ojeador/acceso">Soy ojeador</a>
+    <div class="cuenta" id="cuenta"><a class="btn btn-2" href="/ojeador/acceso">Soy ojeador</a></div>
   </div>
   <nav class="secciones" id="nav" aria-label="Secciones del torneo"></nav>
 </header>
@@ -30,6 +31,7 @@
   <p class="mensaje" id="mensaje" role="alert"></p>
   <div id="contenido" aria-live="polite"><p class="nota">Cargando…</p></div>
 </main>
+<div id="toasts" aria-live="polite"></div>
 <script src="/torneo.js"></script>
 </body>
 </html>

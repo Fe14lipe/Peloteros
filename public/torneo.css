@@ -3,6 +3,20 @@
 .cab-in, .portada-in, nav.secciones { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
 .cab-in { display: flex; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 4px; }
 .cab-in .marca { margin: 0; }
+.cuenta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1 1 auto; }
+@media (max-width: 640px) {
+  .cab { position: static; } /* en celular la cabecera con la cuenta del ojeador no ocupa la pantalla al desplazarse */
+  .cab-in { flex-wrap: wrap; }
+  .cuenta { justify-content: flex-start; gap: 6px; }
+  .cuenta .btn { padding: 6px 10px; }
+}
+.cuenta .btn { padding: 7px 12px; font-size: 13px; }
+.cuenta .n { background: var(--error); color: #071525; border-radius: 99px; font-size: 11px; padding: 1px 6px; font-weight: 800; margin-left: 4px; }
+nav.secciones a.scouting { color: var(--acento); font-weight: 700; }
+.herramientas { display: flex; flex-wrap: wrap; gap: 8px; }
+.actualizado { font-size: 12px; color: var(--suave); }
+#toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 10; max-width: min(360px, calc(100vw - 32px)); }
+.toast { background: var(--superficie); border: 1px solid var(--acento); border-radius: 10px; padding: 10px 14px; box-shadow: var(--sombra); }
 nav.secciones { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
 nav.secciones a { flex: none; padding: 10px 12px; color: var(--suave); text-decoration: none; font-size: 14px; border-bottom: 3px solid transparent; }
 nav.secciones a:hover { color: var(--texto); }

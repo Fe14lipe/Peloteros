@@ -25,8 +25,8 @@ exports.totales = () => q(
    GROUP BY x.codigo, e.id, j.id`);
 
 exports.equipos = () => q(
-  `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id
+  `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado
    WHERE ${LIGA} GROUP BY e.id ORDER BY e.nombre`);
 exports.equipo = async (id) => (await q(`SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado FROM equipos e WHERE ${LIGA} AND e.id = $1`, [id]))[0];
-exports.plantilla = (equipoId) => q(`${JUGADOR} AND e.id = $1 ORDER BY j.nombre`, [equipoId]);
+exports.plantilla = (equipoId) => q(`${JUGADOR} AND e.id = $1 AND NOT j.archivado ORDER BY j.nombre`, [equipoId]);
 exports.jugador = async (id) => (await q(`${JUGADOR} AND j.id = $1`, [id]))[0];

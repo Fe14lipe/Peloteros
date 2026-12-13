@@ -383,7 +383,7 @@
       <p class="err" id="errJ"></p>
       <table><thead><tr><th>Cód.</th><th>Cédula</th><th>Jugador</th><th>Equipo</th><th>Pos</th><th class="c">Edad</th><th class="c">Media</th><th class="c">Promesa</th><th>Origen</th><th></th></tr></thead>
         <tbody>${jugadores.map((j) => `<tr><td>${j.codigo}</td><td>${mascara(j.cedula)}</td><td>${esc(j.nombre)}</td><td>${esc(j.equipo)}</td><td>${esc(j.posicion)}</td><td class="c">${j.edad ?? '—'}</td><td class="c pts">${j.media ?? 'S/E'}</td><td class="c">${j.promesa ? coma(j.promesa.puntaje) : '—'}</td><td title="${j.revisar ? 'La lectura del nombre es dudosa: revisar' : ''}">${esc(j.origen)}${j.revisar ? ' ⚠' : ''}</td>
-          <td><button onclick="editarJ(${j.id})">Editar</button> <button class="del" onclick="borrarJ(${j.id})">Eliminar</button></td></tr>`).join('')}</tbody></table>
+          <td><button onclick="editarJ(${j.id})">Editar</button> <button class="del" onclick="borrarJ(${j.id})">Archivar</button></td></tr>`).join('')}</tbody></table>
     </div>
 
     <div class="sec"><h2>Administración de streams</h2></div>
@@ -678,7 +678,7 @@
     $('jPais').value = j.pais_id; await llenarLigas($('jLiga'), j.pais_id, j.liga_id); await llenarEquipos(j.liga_id, j.equipo_id);
   }
   function editarJ(id) { editJ = id; refrescar().then(() => $('fJ').scrollIntoView({ behavior: 'smooth', block: 'center' })); }
-  async function borrarJ(id) { if (confirm('¿Eliminar este jugador?')) { await api(`/api/jugadores/${id}`, { method: 'DELETE' }); refrescar(); } }
+  async function borrarJ(id) { if (confirm('¿Archivar este jugador? Saldrá de las plantillas visibles y de las próximas temporadas simuladas, pero se conservan sus partidos, estadísticas, seguimientos y procesos. Se puede reactivar desde Gestión.')) { await api(`/api/jugadores/${id}`, { method: 'DELETE' }); refrescar(); } }
 
   async function guardarS(e) {
     e.preventDefault();
@@ -698,7 +698,7 @@
   $('modal').addEventListener('close', () => refrescar()); // al cerrar el informe la pantalla muestra los cambios
   buscar.addEventListener('input', () => { if (!['admin', 'conv'].includes(vista)) pintar(); }); // en formularios no, para no borrar lo que se está escribiendo
   $('misPub').addEventListener('click', () => { soloMias = true; vista = 'inicio'; refrescar(); });
-  $('logout').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/'; });
+  $('logout').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/admin/login'; }); // solo cierra la sesión de administración
 
   refrescar();
 </script>

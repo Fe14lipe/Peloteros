@@ -15,7 +15,7 @@ async function mundoNuevo(semilla) {
   const { rows: equipos } = await db.query(
     `SELECT e.id, e.nombre, e.logo FROM equipos e JOIN ligas l ON l.id = e.liga_id
      WHERE l.nombre = 'Liga Deportiva Barrial Pomasqui' ORDER BY e.id`);
-  const { rows: jugadores } = await db.query('SELECT id, nombre, posicion, equipo_id FROM jugadores WHERE equipo_id = ANY($1) ORDER BY id', [equipos.map((e) => e.id)]);
+  const { rows: jugadores } = await db.query('SELECT id, nombre, posicion, equipo_id FROM jugadores WHERE equipo_id = ANY($1) AND NOT archivado ORDER BY id', [equipos.map((e) => e.id)]);
   return crearMundoLiga({ equipos, jugadores, semilla });
 }
 

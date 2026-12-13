@@ -24,7 +24,7 @@
   const form = document.getElementById('form');
   // Con correo: cuenta con rol admin. Sin @: el usuario administrador de siempre (.env).
   const conCuenta = () => form.usuario.value.includes('@');
-  Formularios.enviar(form, () => (conCuenta() ? '/api/auth/login' : '/api/login'),
+  Formularios.enviar(form, () => (conCuenta() ? '/api/admin/auth/login' : '/api/login'),
     () => (conCuenta() ? { email: form.usuario.value, password: form.password.value, rol: 'admin' } : { username: form.usuario.value, password: form.password.value }),
     () => { location.href = '/admin'; });
 </script>

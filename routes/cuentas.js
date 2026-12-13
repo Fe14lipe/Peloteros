@@ -9,6 +9,7 @@ const w = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 router.post('/auth/registro', w(A.registro));
 router.post('/auth/login', w(A.login));
+router.post('/admin/auth/login', w(A.login)); // misma lógica, pero en la sesión de administración (solo rol admin)
 router.post('/auth/logout', A.logout);
 router.get('/auth/opciones', w(A.opciones));
 router.post('/auth/verificar-correo', w(A.confirmarCorreo));

@@ -227,6 +227,33 @@
     },
   };
 
+  // --- Sesión del ojeador en el mismo portal (cookie del portal; la administración usa otra cookie y no se ve aquí) ---
+  let ojeador = null, previas = null;
+  function toast(texto) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = texto;
+    $('toasts').append(t); setTimeout(() => t.remove(), 6000);
+  }
+  async function cuenta() {
+    const r = await fetch('/api/portal/sesion').then((x) => x.json()).catch(() => ({ ojeador }));
+    ojeador = r.ojeador;
+    document.documentElement.dataset.tema = ojeador?.tema ?? ''; // el tema lo decide el servidor según el club de la cuenta
+    const n = ojeador?.no_leidas ?? 0;
+    if (previas !== null && n > previas) toast(`<strong>${n - previas === 1 ? 'Tienes una novedad nueva' : `Tienes ${n - previas} novedades nuevas`}</strong><div><a href="/ojeador#novedades">Ver novedades</a></div>`);
+    previas = ojeador ? n : null;
+    $('cuenta').innerHTML = ojeador
+      ? `${ojeador.club ? `<span class="insignia">${esc(ojeador.club)} <span>${ojeador.demo ? 'demo' : 'club'}</span></span>` : ''}
+        ${ojeador.verificado ? `<a class="btn btn-2" href="/ojeador#novedades" aria-label="Novedades: ${n} sin leer">Novedades${n ? `<span class="n">${n}</span>` : ''}</a>` : ''}
+        <a class="btn btn-2" href="/ojeador">Mi scouting</a><button class="btn btn-2" type="button" id="salir">Cerrar sesión</button>`
+      : '<a class="btn btn-2" href="/ojeador/acceso">Soy ojeador</a>';
+    $('salir')?.addEventListener('click', async () => { await fetch('/api/auth/logout', { method: 'POST' }); await cuenta(); pintar(); });
+  }
+  // Herramientas privadas en el perfil del jugador: solo enlaces; los datos los entrega el servidor a la sesión del ojeador
+  const herramientas = (id) => (!ojeador ? '' : caja('Herramientas de scouting', ojeador.verificado
+    ? `<div class="herramientas"><a class="btn" href="/ojeador#ficha/${id}">Informe, preselección y comparación</a><a class="btn btn-2" href="/ojeador#novedades">Mis novedades</a></div>
+       <p class="nota pie-caja">Tus notas, procesos y comparaciones son privados: solo los ves tú.</p>`
+    : '<p class="nota">Tu cuenta de ojeador está pendiente de aprobación; las herramientas se activan cuando la administración la apruebe.</p>'));
+
   // --- Navegación ---
   const leer = () => {
     const partes = location.hash.slice(1).split('/').filter(Boolean);
@@ -242,7 +269,8 @@
     const vistas = fuente === 'sim' ? SIM : REAL;
     const mio = ++turno;
     const activa = { equipo: 'equipos', jugador: 'equipos', partido: 'resultados' }[vista] ?? (vistas[vista] ? vista : 'inicio');
-    $('nav').innerHTML = Object.entries(SECCIONES).map(([k, t]) => `<a href="#${pre}${k}" ${k === activa ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+    $('nav').innerHTML = Object.entries(SECCIONES).map(([k, t]) => `<a href="#${pre}${k}" ${k === activa ? 'aria-current="page"' : ''}>${t}</a>`).join('')
+      + (ojeador ? '<a class="scouting" href="/ojeador">Mi scouting</a>' : '');
     const marcado = $('nav').querySelector('[aria-current]');
     $('nav').scrollLeft = marcado.offsetLeft - $('nav').offsetLeft - 20; // la sección activa queda visible en celular
     // Al cambiar de modo se conservan sección, equipo y jugador (son los mismos en las dos competiciones); un partido no existe en la otra
@@ -253,6 +281,7 @@
     });
     try {
       const v = await (vistas[vista] ?? vistas.inicio)(...args);
+      if (vista === 'jugador') v.html += herramientas(args[0]);
       if (mio !== turno) return;
       $('titulo').textContent = v.titulo;
       document.title = `${v.titulo} · Peloteros`;
@@ -267,5 +296,13 @@
     }
   }
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); pintar(); });
-  pintar();
+
+  // --- En vivo: cuando la administración confirma un cambio se vuelve a consultar (sin recargar la página ni mover el scroll) ---
+  const refrescar = () => { cache.clear(); pintar(); };
+  const vivo = new EventSource('/api/eventos');
+  vivo.addEventListener('torneo', refrescar);
+  vivo.addEventListener('novedades', () => cuenta());
+  // Alternativa si la conexión en vivo cae: consulta periódica hasta que EventSource reconecte solo
+  setInterval(() => { if (vivo.readyState !== EventSource.OPEN) { refrescar(); cuenta(); } }, 60000);
+  cuenta().then(pintar);
 })();

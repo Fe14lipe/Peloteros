@@ -74,7 +74,9 @@ exports.login = async (req, res) => {
   }
   if (u.estado !== 'activo') return res.status(403).json({ error: 'La cuenta está suspendida' });
   // cada formulario indica su rol; se comprueba solo tras validar la contraseña (no revela qué cuentas existen)
-  if (req.body.rol && req.body.rol !== u.rol) return res.status(403).json({ error: 'Esta cuenta no corresponde a este acceso' });
+  // La sesión de administración solo admite administradores y la del portal nunca los admite (cada una tiene su cookie)
+  const esperado = req.esAdmin ? 'admin' : req.body.rol;
+  if ((esperado && esperado !== u.rol) || (!req.esAdmin && u.rol === 'admin')) return res.status(403).json({ error: 'Esta cuenta no corresponde a este acceso' });
   limitador.exito(llave);
   await Usuario.registrarLogin(u.id);
   const destino = await iniciarSesion(req, u.id);
