@@ -7,12 +7,12 @@ const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, j.revisar, j.origen,
   FROM jugadores j JOIN equipos e ON e.id = j.equipo_id LEFT JOIN goleadores g ON g.codigo = j.codigo_liga AND g.equipo_id = j.equipo_id WHERE ${LIGA} AND j.origen <> 'simulado'`; // la cantera ficticia no es de la liga real
 
 // Partidos de la liga real (importados). El código de la liga solo sirve para enlazar con la nómina: nunca sale de aquí.
-const PARTIDO = `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, p.cancha, p.goles_local, p.goles_visita,
+const PARTIDO = `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, coalesce(c.nombre, p.cancha) AS cancha, p.goles_local, p.goles_visita,
   l.id AS local_id, l.nombre AS local, l.logo AS local_logo, v.id AS visita_id, v.nombre AS visita, v.logo AS visita_logo,
-  (pe.id IS NOT NULL) AS transmision, pe.plataforma, c.descripcion AS cancha_descripcion, c.ubicacion_url
+  (pe.id IS NOT NULL) AS transmision, pe.plataforma, c.descripcion AS cancha_descripcion, CASE WHEN NOT c.archivada THEN c.ubicacion_url END AS ubicacion_url
   FROM liga_partidos p JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id
   LEFT JOIN partido_enlaces pe ON pe.partido_id = p.id AND pe.activo
-  LEFT JOIN canchas c ON c.nombre = p.cancha AND NOT c.archivada`;
+  LEFT JOIN canchas c ON c.id = p.cancha_id OR (p.cancha_id IS NULL AND c.nombre = p.cancha)`;
 exports.partidos = () => q(`${PARTIDO} ORDER BY p.etapa DESC, p.numero, p.fecha, p.hora, p.id`); // Segunda Etapa primero
 exports.partido = async (id) => (await q(`${PARTIDO} WHERE p.id = $1`, [id]))[0];
 exports.participaciones = (partidoId) => q(

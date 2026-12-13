@@ -49,8 +49,8 @@
     const partidos = t.partidos.map((p) => {
       const jugado = p.goles_local != null;
       const cuando = [p.fecha, p.hora, p.cancha].filter(Boolean).join(' · ');
-      return { ...p, marcador: jugado ? [p.goles_local, p.goles_visita] : null, href: jugado ? `partido/${p.id}` : null,
-        pie: esc(jugado ? `${p.fecha ?? ''} · ver ficha` : cuando || 'Sin fecha asignada') };
+      return { ...p, marcador: jugado ? [p.goles_local, p.goles_visita] : null, href: `partido/${p.id}`,
+        pie: esc(jugado ? `${p.fecha ?? ''} · ver ficha` : `${cuando || 'Sin fecha asignada'} · ver detalles`) };
     });
     const jugados = partidos.filter((p) => p.marcador);
     // Próxima fecha: la primera con partidos sin jugar y con día asignado
@@ -62,7 +62,7 @@
     const lider = (campo) => t.totales.filter((j) => j[campo]).sort((a, b) => b[campo] - a[campo] || a.nombre.localeCompare(b.nombre))
       .slice(0, 12).map((j) => ({ ...j, valor: j[campo], ruta: j.jugador_id ? `jugador/${j.jugador_id}` : null }));
     return {
-      equipos: t.equipos, etapa: t.etapa, partidos, jugados, proxima, recientes, ultimos, lider,
+      equipos: t.equipos, etapa: t.etapa, canal: t.canal, partidos, jugados, proxima, recientes, ultimos, lider,
       tabla: t.posiciones.map((p) => ({ ...p, g: p.pg, e: p.pe, p: p.pp, ruta: `equipo/${p.equipo_id}` })),
       goleadores: t.goleadores.map((g) => ({ ...g, valor: g.goles, ruta: g.jugador_id ? `jugador/${g.jugador_id}` : null })),
     };
@@ -74,6 +74,8 @@
     return { ...s, lider, goleadores: lider('goles'), tabla: s.clasificacion.map((t) => ({ ...t, nombre: t.equipo, ruta: `sim/equipo/${t.equipo_id}` })) };
   }
   const marcadorDe = (p) => (p.marcador ? `${p.marcador[0]} - ${p.marcador[1]}` : 'vs');
+  // Canal de la radio: es el canal, no la transmisión de un partido concreto
+  const canal = (c) => (c ? `<p class="canal"><a class="btn btn-2" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">Ir al canal de YouTube</a><span class="nota">${esc(c.nombre)} · canal de la radio; no confirma la transmisión de un partido concreto.</span></p>` : '');
   const partido = (p) => {
     const lado = (nombre, logo) => `<span class="equipo">${escudo(nombre, logo, 'm')}<span>${esc(nombre)}</span></span>`;
     const cuerpo = `${lado(p.local, p.local_logo)}<span class="marcador">${marcadorDe(p)}</span>${lado(p.visita, p.visita_logo)}<small>${p.pie}</small>`;
@@ -96,7 +98,7 @@
   const REAL = {
     async inicio() {
       const d = await real();
-      return { titulo: 'Torneo', html: caja('', cifras([[d.equipos.length, 'Equipos'], [d.equipos.reduce((n, e) => n + e.jugadores, 0), 'Jugadores'], [d.tabla[0]?.pts ?? '—', 'Puntos del líder'], [d.goleadores[0]?.valor ?? '—', 'Goles del goleador']]))
+      return { titulo: 'Torneo', html: canal(d.canal) + caja('', cifras([[d.equipos.length, 'Equipos'], [d.equipos.reduce((n, e) => n + e.jugadores, 0), 'Jugadores'], [d.tabla[0]?.pts ?? '—', 'Puntos del líder'], [d.goleadores[0]?.valor ?? '—', 'Goles del goleador']]))
         + (d.proxima.length ? caja('Próxima fecha', porFecha(d.proxima)) : '')
         + (d.ultimos.length ? caja('Últimos resultados', `${porFecha(d.ultimos)}<p class="pie-caja"><a href="#resultados">Ver todos →</a></p>`) : '')
         + `<div class="columnas">${caja('Posiciones', resumenPosiciones(d.tabla, 'posiciones'))}
@@ -134,7 +136,7 @@
       return { titulo: 'Sancionados', html: caja('', vacio('Las sanciones de la liga no se importan. Las tarjetas de cada partido están en Estadísticas.', '<p><a class="btn" href="#estadisticas">Ver tarjetas</a></p>')) };
     },
     async partido(id) {
-      const p = await api(`/api/publico/liga/partidos/${id}`);
+      const [p, d] = await Promise.all([api(`/api/publico/liga/partidos/${id}`), real()]);
       const jugado = p.goles_local != null;
       const marcador = jugado ? [p.goles_local, p.goles_visita] : null;
       const plantilla = (nombre, logo, lista) => caja(`<span class="con-escudo">${escudo(nombre, logo)}<span>${esc(nombre)}</span></span>`,
@@ -145,7 +147,8 @@
           ${p.transmision ? `<a class="btn" href="/transmision/${p.id}" target="_blank" rel="noopener">Ver transmisión${p.plataforma ? ` en ${p.plataforma === 'youtube' ? 'YouTube' : 'Facebook'}` : ''}</a>` : '<span class="nota">Transmisión no disponible</span>'}
           ${p.ubicacion_url ? `<a class="btn btn-2" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación${p.cancha ? ` · ${esc(p.cancha_descripcion || p.cancha)}` : ''}</a>` : `<span class="nota">${p.cancha ? `${esc(p.cancha_descripcion || p.cancha)} · ` : ''}Ubicación no disponible</span>`}</div>
           ${p.transmision ? '<p class="nota pie-caja">Se abre el enlace registrado por la administración en otra pestaña; Peloteros no comprueba si está en vivo.</p>' : ''}`)
-        + `<div class="columnas">${plantilla(p.local, p.local_logo, p.plantillas[0])}${plantilla(p.visita, p.visita_logo, p.plantillas[1])}</div>` };
+        + canal(d.canal)
+        + (jugado ? `<div class="columnas">${plantilla(p.local, p.local_logo, p.plantillas[0])}${plantilla(p.visita, p.visita_logo, p.plantillas[1])}</div>` : caja('Resumen deportivo', vacio('El partido aún no se ha jugado o la liga no ha publicado su resultado.'))) };
     },
     async estadisticas() {
       const d = await real();
@@ -234,7 +237,8 @@
       const equipo = (n, logo) => `<span class="con-escudo">${escudo(n, logo)}<span class="oculta-movil">${esc(n)}</span></span>`;
       const quien = (id, n) => (id ? `<a href="#sim/jugador/${id}">${esc(n)}</a>` : esc(n));
       return { titulo: `${p.local} ${p.marcador[0]} - ${p.marcador[1]} ${p.visita}`, padre: ['sim/resultados', 'Resultados'], html:
-        caja('', partido({ ...p, pie: `Jornada ${p.jornada} · ${esc(p.fecha)}` }))
+        caja('', partido({ ...p, pie: `Temporada ${p.anio} · Jornada ${p.jornada} · ${esc(p.fecha)}` }))
+        + caja('Cancha y transmisión <span class="etiqueta-sim">Simulado</span>', `<div class="acciones-partido"><a class="btn btn-2" href="${esc(p.demo)}">Referencia de demostración</a><span class="nota">Partido simulado: sin cancha asignada y sin transmisión real.</span></div>`)
         + caja('Sucesos', tabla([['Min.', N], ['Suceso'], ['Jugador'], ['Equipo']], p.eventos.map((e) => [e.minuto, TIPO[e.tipo] ?? esc(e.tipo), `${quien(e.jugador_id, e.jugador)}${e.asistente ? ` (asiste ${esc(e.asistente)})` : ''}${e.entra ? ` → ${esc(e.entra)}` : ''}`, equipo(e.equipo, e.logo)])))
         + caja('Participaciones', tabla([['Jugador'], ['Equipo'], ['Min.', N], ['Goles', N], ['Asist.', O], ['TA', O], ['TR', O]], p.participaciones.map((x) => [`${quien(x.jugador_id, x.jugador)}${x.titular ? '' : ' <span class="nota">(suplente)</span>'}`, equipo(x.equipo, x.logo), x.minutos, x.goles, x.asistencias, x.amarillas, x.rojas]))) };
     },

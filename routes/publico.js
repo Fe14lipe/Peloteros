@@ -9,6 +9,7 @@ router.get('/publico/equipos/:id', w(P.equipo));
 router.get('/publico/jugadores/:id', w(P.jugador));
 router.get('/publico/liga/partidos/:id', w(P.partidoReal));
 router.get('/publico/simulacion', w(P.simulacion));
+router.get('/publico/demostracion/:temporada/:jornada/:indice', w(P.demostracion));
 router.get('/publico/partidos/:jornada/:indice', w(P.partido));
 router.get('/publico/cantera/:id', w(P.cantera));
 

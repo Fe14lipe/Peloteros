@@ -14,11 +14,14 @@ exports.equipo = (id) => uno(
   `SELECT id, nombre, sigla, logo, archivado, to_char(fundado, 'YYYY') AS fundado FROM equipos WHERE id = $1 AND liga_id = ${LIGA}`, [id]);
 exports.nombreUsado = async (nombre, salvo = 0) => Boolean(await uno('SELECT 1 FROM equipos WHERE lower(nombre) = lower($1) AND id <> $2', [nombre, salvo]));
 
-// --- Canchas (nombre = el que usa la liga en su calendario) ---
+// --- Canchas. Un partido usa la cancha que eligió la administración (cancha_id) o, si no hay, la que publica la liga (por nombre) ---
+const USA = '(p.cancha_id = c.id OR (p.cancha_id IS NULL AND p.cancha = c.nombre))';
 exports.canchas = () => q(
   `SELECT c.id, c.nombre, c.descripcion, c.ubicacion_url, c.archivada, count(p.id)::int AS partidos
-   FROM canchas c LEFT JOIN liga_partidos p ON p.cancha = c.nombre GROUP BY c.id ORDER BY c.archivada, c.nombre`);
-exports.cancha = (id) => uno('SELECT c.*, (SELECT count(*)::int FROM liga_partidos p WHERE p.cancha = c.nombre) AS partidos FROM canchas c WHERE c.id = $1', [id]);
+   FROM canchas c LEFT JOIN liga_partidos p ON ${USA} GROUP BY c.id ORDER BY c.archivada, c.nombre`);
+exports.cancha = (id) => uno(`SELECT c.*, (SELECT count(*)::int FROM liga_partidos p WHERE ${USA}) AS partidos,
+  (SELECT count(*)::int FROM liga_partidos p WHERE p.cancha_id IS NULL AND p.cancha = c.nombre) AS por_nombre FROM canchas c WHERE c.id = $1`, [id]);
+exports.asignarCancha = (partidoId, canchaId) => uno('UPDATE liga_partidos SET cancha_id = $2 WHERE id = $1 RETURNING id, cancha, cancha_id', [partidoId, canchaId]);
 exports.crearCancha = (d) => uno('INSERT INTO canchas (nombre, descripcion, ubicacion_url) VALUES ($1, $2, $3) RETURNING *', [d.nombre, d.descripcion, d.ubicacion_url]);
 exports.guardarCancha = (id, d) => uno('UPDATE canchas SET nombre = $2, descripcion = $3, ubicacion_url = $4 WHERE id = $1 RETURNING *', [id, d.nombre, d.descripcion, d.ubicacion_url]);
 exports.archivarCancha = (id, archivada) => uno('UPDATE canchas SET archivada = $2 WHERE id = $1 RETURNING id, nombre, archivada', [id, archivada]);
@@ -26,16 +29,18 @@ exports.canchaUsada = async (nombre, salvo) => Boolean(await uno('SELECT 1 FROM 
 
 // --- Partidos de la liga real con su enlace de transmisión y su actividad ---
 exports.partidos = (equipoId) => q(
-  `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, p.cancha, p.goles_local, p.goles_visita,
+  `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, coalesce(cn.nombre, p.cancha) AS cancha, p.cancha AS cancha_liga, p.cancha_id,
+     cn.ubicacion_url, p.goles_local, p.goles_visita,
      p.local_id, l.nombre AS local, l.logo AS local_logo, p.visita_id, v.nombre AS visita, v.logo AS visita_logo,
      pe.url AS enlace, pe.plataforma, pe.activo AS enlace_activo,
      (SELECT count(*)::int FROM visitas x WHERE x.partido_id = p.id AND x.tipo = 'partido') AS visitas,
      (SELECT count(*)::int FROM visitas x WHERE x.partido_id = p.id AND x.tipo = 'transmision') AS clics
    FROM liga_partidos p JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id
    LEFT JOIN partido_enlaces pe ON pe.partido_id = p.id
+   LEFT JOIN canchas cn ON cn.id = p.cancha_id OR (p.cancha_id IS NULL AND cn.nombre = p.cancha)
    WHERE $1::int IS NULL OR $1 IN (p.local_id, p.visita_id)
    ORDER BY p.fecha NULLS LAST, p.hora, p.id`, [equipoId ?? null]);
-exports.partido = (id) => uno('SELECT p.id, p.local_id, p.visita_id FROM liga_partidos p WHERE p.id = $1', [id]);
+exports.partido = (id) => uno('SELECT p.id, p.local_id, p.visita_id, p.cancha_id FROM liga_partidos p WHERE p.id = $1', [id]);
 exports.enlace = (partidoId) => uno('SELECT * FROM partido_enlaces WHERE partido_id = $1', [partidoId]);
 exports.guardarEnlace = (partidoId, { plataforma, url }) => uno(
   `INSERT INTO partido_enlaces (partido_id, plataforma, url) VALUES ($1, $2, $3)

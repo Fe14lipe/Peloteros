@@ -92,6 +92,14 @@ Al iniciar sesión, la administración entra directo a su panel. Cada sección a
 
 Equipos, jugadores y canchas se **archivan**, no se borran: conservan su historial.
 
+**Canchas, transmisiones y partidos simulados:**
+
+- Están registradas tres canchas con su enlace de Google Maps: Hueco de Pomasqui, Estadio de Las Tolas y Estadio de Pomasqui.
+- En *Partidos y enlaces*, el administrador elige la cancha de cada partido. Si no elige ninguna, se usa la que publica la liga, que suele no tener ubicación. La importación conserva la cancha elegida.
+- El portal y el panel del ojeador, en su sección *Partidos*, muestran la misma información: cancha, «Ver ubicación», «Ver transmisión» y el resultado.
+- El acceso «Ir al canal de YouTube» lleva a La Nueva Once Radio Pomasqui. Es el canal de la radio, no la transmisión de un partido.
+- Cada partido simulado tiene una referencia de demostración estable en `/demostracion/partidos/<temporada>/<jornada>/<posición>`. Funciona también en las temporadas cerradas y avisa que no existe una transmisión real.
+
 ## Arquitectura MVC
 
 | Componente | Archivo | Responsabilidad |

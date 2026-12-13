@@ -90,7 +90,7 @@ exports.guardarCancha = async (req, res) => {
   const { d, error } = validarCancha(req.body);
   if (error) return res.status(400).json({ error });
   // El nombre enlaza la cancha con el calendario de la liga: si ya tiene partidos, no se cambia
-  if (antes.partidos && d.nombre !== antes.nombre) return res.status(409).json({ error: `El nombre "${antes.nombre}" es el que usa la liga en ${antes.partidos} partidos: no se puede cambiar. Usa la descripción.` });
+  if (antes.por_nombre && d.nombre !== antes.nombre) return res.status(409).json({ error: `El nombre "${antes.nombre}" es el que usa la liga en ${antes.por_nombre} partidos: no se puede cambiar. Usa la descripción.` });
   if (await Admin.canchaUsada(d.nombre, id)) return res.status(409).json({ error: 'Ya existe una cancha con ese nombre' });
   const c = await Admin.guardarCancha(id, d);
   await Auditoria.registrar(req, 'cancha_editada', 'cancha', id, { antes, despues: c });
@@ -116,6 +116,21 @@ exports.guardarEnlace = async (req, res) => {
   const e = await Admin.guardarEnlace(id, v);
   await Auditoria.registrar(req, antes ? 'enlace_editado' : 'enlace_creado', 'partido', id, { antes: antes?.url ?? null, despues: e.url });
   res.json(e);
+};
+// Cancha de un partido: una registrada y activa, o null para volver a la que publica la liga
+exports.asignarCancha = async (req, res) => {
+  const id = idValido(req.params.id), antes = id && await Admin.partido(id);
+  if (!antes) return res.status(404).json({ error: 'El partido no existe' });
+  const canchaId = req.body.cancha_id === null || req.body.cancha_id === '' ? null : idValido(req.body.cancha_id);
+  if (canchaId === null && req.body.cancha_id) return res.status(400).json({ error: 'Cancha inválida' });
+  if (canchaId) {
+    const c = await Admin.cancha(canchaId);
+    if (!c) return res.status(404).json({ error: 'La cancha no existe' });
+    if (c.archivada) return res.status(409).json({ error: 'Esa cancha está archivada' });
+  }
+  const p = await Admin.asignarCancha(id, canchaId);
+  await Auditoria.registrar(req, 'partido_cancha', 'partido', id, { antes: antes.cancha_id ?? null, despues: canchaId });
+  res.json(p);
 };
 exports.activarEnlace = async (req, res) => {
   const id = idValido(req.params.id);

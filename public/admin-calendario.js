@@ -120,6 +120,7 @@
       ${p.estado === 'simulado'
         ? (p.eventos.length ? `<ul class="eventos">${p.eventos.map((e) => `<li><b>${e.minuto}'</b> ${TIPO[e.tipo] ?? esc(e.tipo)} · ${esc(e.equipo)}${e.jugador ? ` · ${esc(e.jugador)}` : ''}${e.asistencia ? ` (asist. ${esc(e.asistencia)})` : ''}${e.entra ? ` → entra ${esc(e.entra)}` : ''}</li>`).join('')}</ul>` : '<p class="nota">Partido sin eventos registrados.</p>')
         : '<p class="nota">Todavía no se ha simulado: no hay resultado ni eventos.</p>'}
+      <p><a class="btn btn-2" href="/demostracion/partidos/${p.temporada}/${p.jornada}/${indice}" target="_blank" rel="noopener">Referencia de demostración</a> <span class="nota">Partido simulado: sin cancha asignada y sin transmisión real.</span></p>
       <p class="nota">${esc(p.etiqueta)}</p>`;
     $('detalle').showModal();
   }

@@ -14,6 +14,7 @@ router.get('/', (req, res) => (inicio(req.session) ? res.redirect(inicio(req.ses
 router.get(['/login.html', '/index.html'], (req, res) => res.redirect('/'));
 
 router.get('/torneo', (req, res) => vista(res, 'torneo.html')); // público, con o sin sesión
+router.get('/demostracion/partidos/:temporada/:jornada/:indice', (req, res) => vista(res, 'demostracion.html')); // partido simulado: sin transmisión real
 router.get('/transmision/:id', (req, res, next) => require('../controllers/admin').transmision(req, res).catch(next)); // cuenta el clic y redirige
 router.get(['/futbolista', '/futbolista/acceso', '/futbolista/registro'], (req, res) => res.redirect('/torneo')); // enlaces antiguos
 router.get('/ojeador/acceso', (req, res) => vista(res, 'acceso.html'));

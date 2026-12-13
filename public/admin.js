@@ -220,13 +220,18 @@
     },
 
     async partidos(equipoId) {
-      const [lista, eq] = await Promise.all([api(`/api/admin/partidos${equipoId ? `?equipo=${equipoId}` : ''}`), equipos()]);
+      const [lista, eq, canchas] = await Promise.all([api(`/api/admin/partidos${equipoId ? `?equipo=${equipoId}` : ''}`), equipos(), api('/api/admin/canchas')]);
       const porId = new Map(lista.map((p) => [String(p.id), p]));
       acciones = {
         enlace: (id) => { const p = porId.get(id); formulario(`Transmisión: ${p.local} vs ${p.visita}`, [
           { nombre: 'url', etiqueta: 'Enlace de YouTube o Facebook', tipo: 'url', valor: p.enlace, requerido: true, ayuda: 'https://www.youtube.com/watch?v=…' },
           { tipo: 'nota', html: 'Se valida en el servidor. El portal mostrará “Ver transmisión” y abrirá este enlace; no se comprueba si está en vivo.' },
         ], (d) => api(`/api/admin/partidos/${p.id}/enlace`, d, 'PUT').then(() => aviso('Enlace guardado.', true))); },
+        cancha: (id) => { const p = porId.get(id); formulario(`Cancha: ${p.local} vs ${p.visita}`, [
+          { nombre: 'cancha_id', etiqueta: 'Cancha', valor: p.cancha_id ?? '', opciones: [['', p.cancha_liga ? `Según la liga: ${p.cancha_liga}` : 'Sin cancha (la liga no la publicó)'],
+            ...canchas.filter((c) => !c.archivada).map((c) => [c.id, `${c.nombre}${c.ubicacion_url ? '' : ' · sin ubicación'}`])] },
+          { tipo: 'nota', html: 'El portal y el panel del ojeador muestran esta cancha y su botón “Ver ubicación”. Las canchas se crean y editan en la sección Canchas.' },
+        ], (d) => api(`/api/admin/partidos/${p.id}/cancha`, { cancha_id: d.cancha_id || null }, 'PUT').then(() => aviso('Cancha asignada.', true))); },
         activar: async (id) => {
           const p = porId.get(id);
           if (p.enlace_activo && !confirm('¿Desactivar este enlace?\n\nEl portal mostrará “Transmisión no disponible”. El enlace y sus clics se conservan y se puede reactivar.')) return;
@@ -238,7 +243,8 @@
         + '<p class="nota">Partidos de la liga real. “Visitas” = aperturas de la página del partido en el portal; “Clics” = pulsaciones en “Ver transmisión” (no significa que se haya visto el video).</p>'
         + caja('', tabla([['Partido'], ['Fecha'], ['Cancha'], ['Transmisión'], ['Visitas', 1], ['Clics', 1], ['']], lista.map((p) => [
           `<span class="partido-mini">${escudo(p.local, p.local_logo, 'p')}${esc(p.local)} <span class="marcador">${p.goles_local != null ? `${p.goles_local}-${p.goles_visita}` : 'vs'}</span> ${escudo(p.visita, p.visita_logo, 'p')}${esc(p.visita)}</span>`,
-          `${esc(p.fecha ?? 'Sin fecha')}<br><small class="nota">${esc(p.etapa)} · F${p.numero}</small>`, esc(p.cancha ?? '—'),
+          `${esc(p.fecha ?? 'Sin fecha')}<br><small class="nota">${esc(p.etapa)} · F${p.numero}</small>`,
+          `${esc(p.cancha ?? 'Sin cancha')}${p.cancha_id ? ' <span class="etiqueta ok">elegida</span>' : ''}<br><small class="nota">${p.ubicacion_url ? 'con ubicación' : 'Ubicación no disponible'}</small> <button class="btn btn-2" data-accion="cancha" data-id="${p.id}">Cambiar</button>`,
           p.enlace ? `<span class="etiqueta ${p.enlace_activo ? 'ok' : 'no'}">${p.plataforma === 'youtube' ? 'YouTube' : 'Facebook'}${p.enlace_activo ? '' : ' · inactivo'}</span>` : '<span class="nota">Transmisión no disponible</span>',
           p.visitas, p.clics,
           `<button class="btn btn-2" data-accion="enlace" data-id="${p.id}">${p.enlace ? 'Cambiar enlace' : '+ Enlace'}</button>${p.enlace ? ` <button class="btn ${p.enlace_activo ? 'btn-peligro' : 'btn-2'}" data-accion="activar" data-id="${p.id}">${p.enlace_activo ? 'Desactivar' : 'Activar'}</button>` : ''}`]), 'No hay partidos importados.').replace('<table>', '<table class="ancha">'));

@@ -56,6 +56,15 @@
     .tarj ol, .tarj ul { margin: 0; padding-left: 18px; }
     .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
     .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pt { border-bottom: 1px solid var(--borde); padding: 10px 0; }
+    .pt-cruce { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pt-cruce strong { overflow-wrap: anywhere; }
+    .pt-res { font-weight: 800; color: var(--acento); min-width: 3em; text-align: center; }
+    .esc { width: 26px; height: 26px; border-radius: 50%; background: #fff; object-fit: contain; display: inline-grid; place-items: center; color: #071525; font-size: 10px; font-weight: 800; flex: none; }
+    .pt-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+    .pt-acc .btn, .pt-acc .linea { padding: 6px 12px; font-size: 14px; text-decoration: none; border-radius: 8px; }
+    a.linea { color: var(--texto); border: 1px solid var(--borde); }
+    [data-pt-modo][aria-pressed="true"] { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
     .linea-tiempo { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--acento); }
     .linea-tiempo li { padding: 6px 0 8px 12px; }
     .item { padding: 10px 0; border-bottom: 1px solid var(--borde); }
@@ -119,6 +128,12 @@
   <section class="box" id="bPanel" hidden>
     <h2>Panel del club</h2>
     <div id="resumen"><p class="nota">Cargando…</p></div>
+  </section>
+
+  <section class="box" id="bPartidos">
+    <h2>Partidos</h2>
+    <div class="pt-acc" role="group" aria-label="Competición"><button class="linea" data-pt-modo="real" aria-pressed="true">Liga real</button><button class="linea" data-pt-modo="sim" aria-pressed="false">Temporada simulada</button></div>
+    <div id="ptCuerpo"><p class="nota">Cargando…</p></div>
   </section>
 
   <section class="box" id="ficha" hidden tabindex="-1"></section>
@@ -227,6 +242,7 @@
 <script src="/simulacion.js"></script>
 <script src="/gestion-ojeador.js"></script>
 <script src="/panel-ojeador.js"></script>
+<script src="/partidos-ojeador.js"></script>
 <div id="toasts" aria-live="polite"></div>
 <script>
   const $ = (id) => document.getElementById(id);

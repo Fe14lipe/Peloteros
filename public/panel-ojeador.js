@@ -314,6 +314,7 @@
     vivo.addEventListener('novedades', () => novedades(false).catch(() => {}));
     vivo.addEventListener('torneo', () => {
       panel().catch(() => {});
+      window.cargarPartidos?.();
       if (!$('ficha').hidden && actual && !$('ficha').querySelector('.hay-cambios')) {
         $('ficha').insertAdjacentHTML('afterbegin', `<p class="aviso hay-cambios" role="status">Hay datos nuevos del torneo. <button class="linea" data-ficha="${actual}">Actualizar ficha</button></p>`);
       }

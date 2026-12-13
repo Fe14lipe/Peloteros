@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partido simulado · Enlace de demostración · Peloteros</title>
+  <link rel="stylesheet" href="/tema.css">
+  <style>
+    .demo-aviso { border: 2px dashed var(--aviso); color: var(--aviso); border-radius: 12px; padding: 12px 14px; font-weight: 700; margin: 0 0 16px; }
+    .cruce { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; text-align: center; margin: 8px 0 12px; }
+    .cruce img, .cruce .ini { width: 72px; height: 72px; border-radius: 50%; background: #fff; object-fit: contain; display: grid; place-items: center; margin: 0 auto 6px; color: var(--sobre-acento); font-weight: 800; }
+    .cruce strong { display: block; overflow-wrap: anywhere; }
+    .marcador { font-size: 30px; font-weight: 800; color: var(--acento); }
+    .pantalla { aspect-ratio: 16 / 9; display: grid; place-items: center; text-align: center; padding: 16px; border-radius: 12px; background: repeating-linear-gradient(135deg, var(--superficie-2) 0 14px, var(--superficie) 14px 28px); color: var(--suave); }
+  </style>
+</head>
+<body>
+<header class="barra-top"><div class="in"><a class="marca" href="/torneo">PELOTEROS</a><strong>Partido simulado</strong><span class="espacio"></span><a class="btn btn-2" href="/torneo#sim/fixture">Volver al portal</a></div></header>
+<main class="contenido" style="max-width:720px">
+  <p class="demo-aviso" role="note">Enlace de demostración: este partido es simulado y no existe una transmisión real asociada.</p>
+  <section class="caja" id="partido"><p class="nota">Cargando…</p></section>
+</main>
+<script>
+(async () => {
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lado = (e) => `<div>${e.logo ? `<img src="${esc(e.logo)}" alt="">` : `<span class="ini" aria-hidden="true">${esc(e.nombre.slice(0, 2).toUpperCase())}</span>`}<strong>${esc(e.nombre)}</strong></div>`;
+  const [, , , t, j, i] = location.pathname.split('/');
+  const caja = document.getElementById('partido');
+  const r = await fetch(`/api/publico/demostracion/${encodeURIComponent(t)}/${encodeURIComponent(j)}/${encodeURIComponent(i)}`);
+  const d = await r.json();
+  if (!r.ok) { caja.innerHTML = `<p class="mensaje">${esc(d.error)}</p>`; return; }
+  document.title = `${d.local.nombre} vs ${d.visita.nombre} · Simulación ${d.anio} · Peloteros`;
+  caja.innerHTML = `<h1 style="margin-top:0;font-size:20px">Temporada simulada ${d.anio} · Jornada ${d.jornada}</h1>
+    <p class="nota">${esc(d.fecha)} · Temporada ${d.temporada}${d.cerrada ? ' (cerrada)' : ''} · <span style="color:var(--aviso)">Simulado</span></p>
+    <div class="cruce">${lado(d.local)}<span class="marcador">${d.marcador ? `${d.marcador[0]} - ${d.marcador[1]}` : 'vs'}</span>${lado(d.visita)}</div>
+    <div class="pantalla"><p>Sin transmisión: el resultado ${d.marcador ? 'lo generó' : 'lo generará'} el simulador de Peloteros.</p></div>
+    <p class="nota" style="margin-top:12px">${esc(d.etiqueta)}</p>
+    ${d.ficha ? `<p><a class="btn" href="${esc(d.ficha)}">Ver resumen del partido</a></p>` : ''}`;
+})();
+</script>
+</body>
+</html>
