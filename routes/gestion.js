@@ -27,7 +27,12 @@ router.post('/admin/representantes/:id/activo', admin, w(G.activarRepresentante)
 router.get('/admin/simulacion', admin, w(G.simulacion));
 router.post('/admin/simulacion/avanzar', admin, w(G.avanzarSimulacion));
 router.post('/admin/simulacion/reiniciar', admin, w(G.reiniciarSimulacion));
-router.post('/admin/simulacion/carrera', admin, w(G.carrera));
+router.get('/admin/simulacion/plan', admin, w(G.planHasta));
+router.post('/admin/simulacion/hasta', admin, w(G.hasta));
+router.get('/admin/simulacion/progreso', admin, G.progreso);
+router.get('/admin/simulacion/temporadas', admin, w(G.temporadasSim));
+router.get('/admin/simulacion/calendario', admin, w(G.calendarioSim));
+router.get('/admin/simulacion/partido', admin, w(G.partidoSim));
 router.get('/admin/tablero', admin, w(G.tablero));
 router.post('/admin/parametros', admin, w(G.parametros));
 router.get('/admin/datos/equipos', admin, w(G.datosEquipos));

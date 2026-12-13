@@ -33,6 +33,7 @@ const panel = (rol, archivo, acceso) => (req, res) => {
 router.get('/admin', panel('admin', 'index.html', '/admin/login'));
 router.get('/admin/cuentas', panel('admin', 'admin-cuentas.html', '/admin/login'));
 router.get('/admin/gestion', panel('admin', 'admin-gestion.html', '/admin/login'));
+router.get('/admin/calendario', panel('admin', 'admin-calendario.html', '/admin/login'));
 router.get('/ojeador', panel('ojeador', 'ojeador.html', '/ojeador/acceso'));
 
 module.exports = router;

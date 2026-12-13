@@ -1,0 +1,249 @@
+// Calendario de la temporada simulada (administración): todos los equipos y partidos, avance por jornadas y hasta un año.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const iso = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+  const partes = (f) => f.split('-').map(Number);
+  const largo = (f) => { const [y, m, d] = partes(f); return `${DIAS_LARGOS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} de ${MESES[m - 1]} de ${y}`; };
+  const iniciales = (n) => n.replace(/[^\p{L}\d ]/gu, '').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  const escudo = (e, alt = true) => (e.logo
+    ? `<img class="escudo" src="${esc(e.logo)}" alt="${alt ? `Escudo de ${esc(e.nombre)}` : ''}" loading="lazy">`
+    : `<span class="ini" ${alt ? `role="img" aria-label="${esc(e.nombre)} (sin escudo)"` : 'aria-hidden="true"'}>${esc(iniciales(e.nombre))}</span>`);
+  const TIPO = { gol: 'Gol', autogol: 'Autogol', amarilla: 'Amarilla', roja: 'Roja', lesion: 'Lesión (simulada)', sustitucion: 'Cambio' };
+
+  let temporadas = [], datos = null, porFecha = new Map(), mes = null, diaSel = null, equiposMaxima = [], sondeo = null;
+
+  async function api(url, cuerpo) {
+    const res = await fetch(url, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : undefined);
+    if (res.status === 401) { location.href = '/admin/login'; throw new Error('401'); }
+    const d = await res.json();
+    $('mensaje').textContent = res.ok ? '' : d.error;
+    if (!res.ok) throw new Error(d.error);
+    return d;
+  }
+
+  // --- Temporadas ---
+  async function cargarTemporadas(elegida) {
+    temporadas = await api('/api/admin/simulacion/temporadas');
+    const actual = temporadas.find((t) => t.en_curso) ?? temporadas[0];
+    const estado = (t) => (t.en_curso ? (t.jugadas ? `en curso, jornada ${t.jugadas} de ${t.jornadas}` : 'sin empezar') : 'cerrada');
+    $('selTemporada').innerHTML = temporadas.map((t) => `<option value="${t.temporada}">${t.anio} · Temporada ${t.temporada} (${estado(t)})</option>`).join('');
+    $('selAnio').innerHTML = [...new Set(temporadas.map((t) => t.anio))].sort().map((a) => `<option>${a}</option>`).join('');
+    $('selTemporada').value = String(elegida ?? actual.temporada);
+    $('historial').innerHTML = temporadas.some((t) => !t.en_curso)
+      ? `<table><thead><tr><th>Año</th><th>Temporada</th><th>Campeón</th><th>Mejor joven promesa</th><th></th></tr></thead><tbody>${temporadas.filter((t) => !t.en_curso).map((t) => `
+        <tr><td>${t.anio}</td><td>${t.temporada}</td><td>${esc(t.campeon)}</td><td>${t.promesa ? esc(t.promesa) : '<span class="nota">Vacante</span>'}</td>
+        <td>${t.con_detalle ? `<button class="btn btn-2" type="button" data-ver="${t.temporada}">Ver</button>` : '<span class="nota">Cerrada antes de guardar el calendario</span>'}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="nota">Todavía no hay temporadas cerradas.</p>';
+    await cargarCalendario(Number($('selTemporada').value));
+  }
+
+  async function cargarCalendario(n, conservarMes = false) {
+    datos = await api(`/api/admin/simulacion/calendario?temporada=${n}`);
+    $('selTemporada').value = String(n);
+    $('selAnio').value = String(datos.anio);
+    porFecha = new Map((datos.jornadas ?? []).map((j) => [j.fecha, j]));
+    if (!conservarMes || !mes) {
+      const proxima = datos.jornadas?.find((j) => j.partidos.some((p) => p.estado === 'pendiente')) ?? datos.jornadas?.at(-1);
+      const [y, m] = proxima ? partes(proxima.fecha) : [datos.anio, 1];
+      mes = { y, m: m - 1 };
+      diaSel = proxima?.fecha ?? null;
+    }
+    pintarTodo();
+  }
+
+  function pintarTodo() {
+    const t = datos;
+    const terminada = t.jornadas && t.jornada >= t.total;
+    $('estadoTemp').textContent = t.sin_detalle ? 'Cerrada · sin calendario guardado' : t.cerrada ? `Cerrada · campeón ${t.campeon}` : t.jornada === 0 ? 'Sin empezar' : terminada ? 'Terminada' : `En curso · jornada ${t.jornada} de ${t.total}`;
+    $('estadoTemp').className = `chip ${t.cerrada ? 'simulado' : 'pendiente'}`;
+    $('anioGrande').textContent = t.anio;
+    $('mesGrande').textContent = mes ? MESES[mes.m] : '';
+    $('resumenTemp').textContent = t.sin_detalle ? 'Esta temporada se cerró antes de que se guardara su calendario: solo se conservan el campeón y las estadísticas.'
+      : `Temporada ${t.temporada}: ${t.formato.equipos} equipos, ${t.total} jornadas (${t.formato.ida_vuelta ? 'ida y vuelta' : 'solo ida'}, cada ${t.formato.dias_entre_jornadas} días) desde el ${largo(t.formato.fecha_inicio)}.`;
+    pintarMes();
+    pintarDia();
+    $('clasificacion').innerHTML = t.clasificacion?.length
+      ? `<table><thead><tr><th>#</th><th>Equipo</th><th class="n">PJ</th><th class="n">G</th><th class="n">E</th><th class="n">P</th><th class="n">GF</th><th class="n">GC</th><th class="n">Pts</th></tr></thead><tbody>${t.clasificacion.map((x, i) => `
+        <tr><td>${i + 1}</td><td><span class="eqt">${escudo({ nombre: x.equipo, logo: x.logo }, false)}${esc(x.equipo)}</span></td><td class="n">${x.pj}</td><td class="n">${x.g}</td><td class="n">${x.e}</td><td class="n">${x.p}</td><td class="n">${x.gf}</td><td class="n">${x.gc}</td><td class="n"><strong>${x.pts}</strong></td></tr>`).join('')}</tbody></table>`
+      : '<p class="nota">Sin partidos simulados todavía: todos los equipos empiezan con 0 puntos.</p>';
+    controles();
+  }
+
+  function pintarMes() {
+    $('semana').innerHTML = DIAS.map((d) => `<div class="dsem">${d}</div>`).join('');
+    if (!mes) { $('rejilla').innerHTML = ''; return; }
+    $('tituloMes').textContent = `${MESES[mes.m]} ${mes.y}`;
+    const primero = new Date(Date.UTC(mes.y, mes.m, 1)), desfase = (primero.getUTCDay() + 6) % 7; // lunes primero
+    const celdas = Math.ceil((desfase + new Date(Date.UTC(mes.y, mes.m + 1, 0)).getUTCDate()) / 7) * 7;
+    let html = '';
+    for (let i = 0; i < celdas; i++) {
+      const f = iso(mes.y, mes.m, 1 - desfase + i), [, m, d] = partes(f), j = porFecha.get(f);
+      const simulada = j && j.partidos.every((p) => p.estado === 'simulado');
+      const clases = ['dia', m - 1 !== mes.m && 'fuera', j && 'con', simulada && 'simulado', f === diaSel && 'sel'].filter(Boolean).join(' ');
+      const etiqueta = `${largo(f)}${j ? `: jornada ${j.numero}, ${j.partidos.length} partidos, ${simulada ? 'simulada' : 'pendiente'}` : ', sin partidos'}`;
+      html += `<button type="button" class="${clases}" data-fecha="${f}" aria-label="${esc(etiqueta)}" aria-pressed="${f === diaSel}">
+        <span class="num">${d}</span>${j ? `<span class="jor">J${j.numero} · ${simulada ? 'Simulada' : 'Pendiente'}</span>
+        ${j.partidos.slice(0, 3).map((p) => `<span class="mini">${escudo(p.local, false)}${p.marcador ? `${p.marcador[0]}-${p.marcador[1]}` : 'vs'}${escudo(p.visita, false)}</span>`).join('')}
+        ${j.partidos.length > 3 ? `<span class="mas">+${j.partidos.length - 3} más</span>` : ''}<span class="cuenta">${j.partidos.length}</span>` : ''}</button>`;
+    }
+    $('rejilla').innerHTML = html;
+  }
+
+  function pintarDia() {
+    if (datos.sin_detalle) { $('dia').innerHTML = '<p class="nota">No hay calendario guardado para esta temporada.</p>'; return; }
+    const j = diaSel && porFecha.get(diaSel);
+    if (!diaSel) { $('dia').innerHTML = '<p class="nota">Elige un día del calendario.</p>'; return; }
+    if (!j) {
+      $('dia').innerHTML = `<h2>${esc(largo(diaSel))}</h2><p class="nota">Sin partidos programados este día. La simulación solo genera partidos: no hay entrenamientos, traspasos ni otros eventos.</p>`;
+      return;
+    }
+    $('dia').innerHTML = `<h2>${esc(largo(diaSel))} · Jornada ${j.numero}</h2><div class="partidos">${j.partidos.map((p) => `
+      <button type="button" class="partido" data-jornada="${j.numero}" data-indice="${p.indice}" aria-label="${esc(`${p.local.nombre} contra ${p.visita.nombre}, ${p.marcador ? `resultado ${p.marcador[0]} a ${p.marcador[1]}` : 'pendiente'}. Ver detalle`)}">
+        <span class="eq">${escudo(p.local)}<span>${esc(p.local.nombre)}</span></span>
+        <span class="marcador">${p.marcador ? `${p.marcador[0]} - ${p.marcador[1]}` : 'vs'}</span>
+        <span class="eq vis"><span>${esc(p.visita.nombre)}</span>${escudo(p.visita)}</span>
+        <span class="chip ${p.estado}">${p.estado === 'simulado' ? 'Simulado' : 'Pendiente'}</span>
+      </button>`).join('')}</div>`;
+  }
+
+  async function abrirPartido(jornada, indice) {
+    const p = await api(`/api/admin/simulacion/partido?temporada=${datos.temporada}&jornada=${jornada}&indice=${indice}`);
+    $('detTitulo').textContent = `Jornada ${p.jornada} · Temporada ${p.temporada} (${p.anio})`;
+    $('detCuerpo').innerHTML = `<p class="nota">${esc(largo(p.fecha))} · <span class="chip ${p.estado}">${p.estado === 'simulado' ? 'Simulado' : 'Pendiente'}</span></p>
+      <div class="det-eqs"><div>${escudo(p.local)}<strong>${esc(p.local.nombre)}</strong><span class="nota">Local</span></div>
+        <div class="marcador">${p.marcador ? `${p.marcador[0]} - ${p.marcador[1]}` : 'vs'}</div>
+        <div>${escudo(p.visita)}<strong>${esc(p.visita.nombre)}</strong><span class="nota">Visitante</span></div></div>
+      ${p.estado === 'simulado'
+        ? (p.eventos.length ? `<ul class="eventos">${p.eventos.map((e) => `<li><b>${e.minuto}'</b> ${TIPO[e.tipo] ?? esc(e.tipo)} · ${esc(e.equipo)}${e.jugador ? ` · ${esc(e.jugador)}` : ''}${e.asistencia ? ` (asist. ${esc(e.asistencia)})` : ''}${e.entra ? ` → entra ${esc(e.entra)}` : ''}</li>`).join('')}</ul>` : '<p class="nota">Partido sin eventos registrados.</p>')
+        : '<p class="nota">Todavía no se ha simulado: no hay resultado ni eventos.</p>'}
+      <p class="nota">${esc(p.etiqueta)}</p>`;
+    $('detalle').showModal();
+  }
+
+  // --- Controles de simulación ---
+  const actual = () => temporadas.find((t) => t.en_curso);
+  function controles() {
+    const corriendo = !$('progreso').hidden && sondeo;
+    const enCurso = datos.actual && !datos.cerrada && datos.jornada < datos.total;
+    $('bJornada').disabled = $('bResto').disabled = corriendo || !enCurso;
+    $('bPlan').disabled = corriendo;
+    $('bNueva').disabled = corriendo;
+    const ult = temporadas[0];
+    const a = actual();
+    if (!$('anioObjetivo').value) $('anioObjetivo').value = (a ?? ult).anio + (a && !a.jugadas ? 0 : 1) + 2;
+    // Crear temporada: solo si la actual terminó (será la siguiente) o aún no empieza (se reconfigura)
+    const sinEmpezar = a && !a.jugadas, terminada = !a;
+    $('fNueva').hidden = !(sinEmpezar || terminada);
+    $('nuevaNota').textContent = terminada ? `La temporada ${ult.temporada} terminó: se creará la temporada ${ult.temporada + 1} (${ult.anio + 1}).`
+      : sinEmpezar ? `La temporada ${a.temporada} (${a.anio}) aún no empieza: puedes cambiar su fecha, formato y equipos.`
+        : `La temporada ${a.temporada} va en la jornada ${a.jugadas} de ${a.jornadas}: termínala para crear la siguiente.`;
+  }
+
+  async function prepararNueva() {
+    if (!equiposMaxima.length) equiposMaxima = await api('/api/admin/datos/equipos');
+    const a = actual(), ult = temporadas[0];
+    const base = await api(`/api/admin/simulacion/calendario?temporada=${(a ?? ult).temporada}`);
+    const f = $('fNueva');
+    f.fecha_inicio.value = a ? base.formato?.fecha_inicio ?? `${a.anio}-01-10` : `${ult.anio + 1}${(base.formato?.fecha_inicio ?? '0000-01-10').slice(4)}`;
+    f.ida_vuelta.value = String(base.formato?.ida_vuelta ?? true);
+    f.dias.value = base.formato?.dias_entre_jornadas ?? 7;
+    const elegidos = new Set((base.equipos ?? equiposMaxima).map((e) => e.id));
+    $('equiposSel').innerHTML = equiposMaxima.map((e) => `<label><input type="checkbox" name="equipo" value="${e.id}" ${elegidos.has(e.id) ? 'checked' : ''}> ${esc(e.nombre)}</label>`).join('');
+    resumenNueva();
+  }
+  function resumenNueva() {
+    const f = $('fNueva'), n = f.querySelectorAll('input[name=equipo]:checked').length, ida = f.ida_vuelta.value === 'true', dias = Number(f.dias.value);
+    if (n < 2 || !f.fecha_inicio.value) { $('nuevaResumen').textContent = 'Elige al menos 2 equipos y una fecha.'; return; }
+    const jornadas = (n % 2 ? n : n - 1) * (ida ? 2 : 1), [y, m, d] = partes(f.fecha_inicio.value);
+    $('nuevaResumen').textContent = `${n} equipos → ${jornadas} jornadas; la última sería el ${largo(iso(y, m - 1, d + (jornadas - 1) * dias))}.`;
+  }
+
+  async function verPlan() {
+    const anio = Number($('anioObjetivo').value);
+    const p = await api(`/api/admin/simulacion/plan?anio=${anio}`);
+    $('plan').innerHTML = `<p class="nota">Se simulará jornada por jornada, con el mismo motor, hasta terminar ${p.objetivo}:</p>
+      <ul class="plan">${p.temporadas.map((t) => `<li><strong>${t.anio}</strong> · temporada ${t.temporada}: ${t.nueva ? `nueva, ${t.jornadas} jornadas desde el ${esc(t.fecha_inicio)}` : `faltan ${t.jornadas} jornadas (desde la ${t.desde_jornada})`}</li>`).join('')}</ul>
+      <p class="nota">Total: ${p.jornadas} jornadas de ${p.equipos} equipos. Cada temporada se guarda al cerrarse; las alertas y novedades se generan como al avanzar a mano.</p>
+      <button class="btn" type="button" id="bConfirmar">Confirmar y simular hasta ${p.objetivo}</button>`;
+    $('bConfirmar').addEventListener('click', async () => {
+      if (!confirm(`Se simularán ${p.jornadas} jornadas en ${p.temporadas.length} temporada(s) hasta terminar ${p.objetivo}. Lo ya simulado no cambia. ¿Continuar?`)) return;
+      await api('/api/admin/simulacion/hasta', { anio: p.objetivo, confirmar: true });
+      $('plan').innerHTML = '';
+      seguirProgreso();
+    });
+  }
+
+  function seguirProgreso() {
+    $('progreso').hidden = false;
+    clearInterval(sondeo);
+    sondeo = setInterval(leerProgreso, 700);
+    leerProgreso();
+    controles();
+  }
+  async function leerProgreso() {
+    const p = await api('/api/admin/simulacion/progreso');
+    if (p.estado === 'libre') { clearInterval(sondeo); sondeo = null; $('progreso').hidden = true; return; }
+    const pct = p.jornadas_total ? Math.round((p.jornadas_hechas / p.jornadas_total) * 100) : 0;
+    $('progBarra').firstElementChild.style.width = `${pct}%`;
+    $('progBarra').setAttribute('aria-valuenow', String(pct));
+    $('progCerradas').innerHTML = (p.cerradas ?? []).map((c) => `<li>${c.anio} cerrada · campeón ${esc(c.campeon)}</li>`).join('');
+    if (p.estado === 'en_curso') {
+      $('progTexto').textContent = p.temporada ? `Simulando ${p.anio} (temporada ${p.temporada}) · jornada ${p.jornada} de ${p.total} · ${p.jornadas_hechas} de ${p.jornadas_total} jornadas` : 'Preparando…';
+      return;
+    }
+    clearInterval(sondeo); sondeo = null;
+    $('progTexto').textContent = p.estado === 'terminado'
+      ? `Listo: simulado hasta ${p.objetivo} (${p.jornadas_hechas} jornadas).`
+      : `Se detuvo por un error: ${p.error}. Lo confirmado hasta la jornada ${p.jornada ?? 0} de ${p.anio ?? ''} se conserva; la temporada en curso no se presenta como terminada.`;
+    $('progTexto').style.color = p.estado === 'error' ? 'var(--error)' : '';
+    await cargarTemporadas();
+  }
+
+  // --- Eventos ---
+  $('rejilla').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-fecha]');
+    if (!b) return;
+    diaSel = b.dataset.fecha;
+    const [y, m] = partes(diaSel);
+    if (m - 1 !== mes.m || y !== mes.y) mes = { y, m: m - 1 };
+    pintarMes(); pintarDia();
+    $('mesGrande').textContent = MESES[mes.m];
+    $('dia').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('dia').addEventListener('click', (ev) => { const b = ev.target.closest('[data-jornada]'); if (b) abrirPartido(b.dataset.jornada, b.dataset.indice).catch(() => {}); });
+  const moverMes = (d) => { const f = new Date(Date.UTC(mes.y, mes.m + d, 1)); mes = { y: f.getUTCFullYear(), m: f.getUTCMonth() }; pintarMes(); $('mesGrande').textContent = MESES[mes.m]; };
+  $('mesAnt').addEventListener('click', () => moverMes(-1));
+  $('mesSig').addEventListener('click', () => moverMes(1));
+  $('selAnio').addEventListener('change', () => { const t = temporadas.find((x) => x.anio === Number($('selAnio').value)); if (t) cargarCalendario(t.temporada).catch(() => {}); });
+  $('selTemporada').addEventListener('change', () => cargarCalendario(Number($('selTemporada').value)).catch(() => {}));
+  $('historial').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) { cargarCalendario(Number(b.dataset.ver)).catch(() => {}); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  const avanzar = (completa) => async () => {
+    if (completa && !confirm(`Se simularán las ${datos.total - datos.jornada} jornadas que faltan de la temporada ${datos.temporada}. ¿Continuar?`)) return;
+    $('bJornada').disabled = $('bResto').disabled = true;
+    try { await api('/api/admin/simulacion/avanzar', { desde: datos.jornada, completa }); } catch { /* mensaje arriba */ }
+    await cargarTemporadas(datos.temporada);
+  };
+  $('bJornada').addEventListener('click', avanzar(false));
+  $('bResto').addEventListener('click', avanzar(true));
+  $('bPlan').addEventListener('click', () => verPlan().catch(() => { $('plan').innerHTML = ''; }));
+  $('nueva').addEventListener('toggle', () => { if ($('nueva').open) prepararNueva().catch(() => {}); });
+  $('fNueva').addEventListener('input', resumenNueva);
+  $('fNueva').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, equipos = [...f.querySelectorAll('input[name=equipo]:checked')].map((c) => Number(c.value));
+    if (!confirm(`Se creará la temporada con ${equipos.length} equipos desde el ${largo(f.fecha_inicio.value)}. ¿Continuar?`)) return;
+    try {
+      const r = await api('/api/admin/simulacion/reiniciar', { confirmar: true, fecha_inicio: f.fecha_inicio.value, ida_vuelta: f.ida_vuelta.value === 'true', dias_entre_jornadas: Number(f.dias.value), equipos });
+      $('nueva').open = false;
+      $('mensaje').textContent = '';
+      await cargarTemporadas(r.temporada);
+    } catch { /* mensaje arriba */ }
+  });
+  $('salirAdmin').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/admin/login'; });
+
+  cargarTemporadas().then(async () => { if ((await api('/api/admin/simulacion/progreso')).estado === 'en_curso') seguirProgreso(); }).catch(() => {});
+})();

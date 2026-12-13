@@ -2,6 +2,7 @@
 const Solicitud = require('../models/solicitudes');
 const Alertas = require('../models/alertas');
 const Sim = require('../models/simulacion');
+const { resumen } = require('../services/simulador');
 const Usuario = require('../models/usuarios');
 const Auditoria = require('../models/auditoria');
 const Panel = require('../models/panel');
@@ -123,7 +124,9 @@ exports.simulacion = async (req, res) => {
   const e = await Sim.cargar();
   res.json({ jornada: e?.jornada ?? 0, total: e?.mundo.calendario.length ?? null, equipos: e?.mundo.equipos.length ?? 0, temporada: e?.temporada, anio: e && Sim.anioDe(e.temporada), parametros: await Alertas.parametros() });
 };
+const ocupado = (res) => Sim.ocupado() && res.status(409).json({ error: 'Hay un proceso de varias temporadas en curso; espera a que termine' });
 exports.avanzarSimulacion = async (req, res) => {
+  if (ocupado(res)) return;
   const desde = Number(req.body.desde);
   if (!Number.isInteger(desde) || desde < 0) return res.status(400).json({ error: 'Falta la jornada actual' });
   const r = await Sim.avanzar(desde, req.body.completa === true);
@@ -133,7 +136,15 @@ exports.avanzarSimulacion = async (req, res) => {
 };
 exports.reiniciarSimulacion = async (req, res) => {
   if (req.body.confirmar !== true) return res.status(400).json({ error: 'Confirma el reinicio' });
-  const r = await Sim.reiniciar();
+  if (ocupado(res)) return;
+  const b = req.body, formato = {
+    fechaInicio: b.fecha_inicio || undefined,
+    idaVuelta: b.ida_vuelta === undefined ? undefined : b.ida_vuelta === true,
+    diasEntreJornadas: b.dias_entre_jornadas === undefined ? undefined : Number(b.dias_entre_jornadas),
+    equipos: Array.isArray(b.equipos) ? b.equipos.map(Number) : undefined,
+  };
+  let r;
+  try { r = await Sim.reiniciar(formato); } catch (err) { if (err.status) return res.status(err.status).json({ error: err.message }); throw err; }
   await Auditoria.registrar(req, 'sim_reiniciar', 'escenario', r.temporada, { anio: r.anio, cantera: r.ingresos });
   res.json({ ok: true, ...r });
 };
@@ -221,11 +232,57 @@ exports.tablero = async (req, res) => {
     simulacion: { temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: e.mundo.calendario.length, lider: e.jornada ? tabla[0] : null },
     cantera: { total: cantera.length, por_estrellas: [1, 2, 3, 4, 5].map((s) => cantera.filter((c) => c.estrellas === s).length), jugadores: cantera } });
 };
-exports.carrera = async (req, res) => {
-  const cantidad = Number(req.body.cantidad);
-  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 5) return res.status(400).json({ error: 'Elige entre 1 y 5 temporadas' });
-  const r = await Sim.carrera(cantidad);
-  if (!r) return res.status(409).json({ error: 'Ya hay una simulación en curso' });
-  await Auditoria.registrar(req, 'sim_carrera', 'escenario', r.temporada, { temporadas: cantidad, anio: r.anio });
-  res.json(r);
+// Plan de avance hasta un año: se muestra antes de confirmar
+exports.planHasta = async (req, res) => {
+  const p = await Sim.plan(Number(req.query.anio));
+  p.error ? res.status(400).json(p) : res.json(p);
+};
+exports.hasta = async (req, res) => {
+  if (req.body.confirmar !== true) return res.status(400).json({ error: 'Confirma el proceso' });
+  const anio = Number(req.body.anio);
+  const r = await Sim.iniciarHasta(anio);
+  if (r.ocupado) return res.status(409).json({ error: 'Ya hay una simulación en curso' });
+  if (r.error) return res.status(400).json(r);
+  await Auditoria.registrar(req, 'sim_hasta', 'escenario', r.plan.actual.temporada, { desde: r.plan.actual.anio, hasta: anio, jornadas: r.plan.jornadas });
+  res.status(202).json(r);
+};
+exports.progreso = (req, res) => res.json(Sim.progreso());
+
+// --- Calendario de la temporada simulada (administración): todos los equipos y partidos ---
+const nombres = (m) => ({ equipo: new Map(m.equipos.map((x) => [x.id, x])), jugador: new Map(m.jugadores.map((j) => [j.id, j.nombre])) });
+exports.temporadasSim = async (req, res) => res.json(await Sim.listaTemporadas());
+exports.calendarioSim = async (req, res) => {
+  const actual = await Sim.cargar(), n = req.query.temporada ? Number(req.query.temporada) : actual.temporada;
+  const t = Number.isInteger(n) && await Sim.temporada(n);
+  if (!t) return res.status(404).json({ error: 'Esa temporada no existe' });
+  if (!t.mundo) return res.json({ temporada: n, anio: t.anio, cerrada: true, campeon: t.campeon, sin_detalle: true });
+  const m = t.mundo, { equipo } = nombres(m), jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
+  const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+  res.json({
+    temporada: n, anio: t.anio, actual: n === actual.temporada, cerrada: t.cerrada, campeon: t.campeon, jornada: t.jornada, total: m.calendario.length,
+    formato: { fecha_inicio: m.fechaInicio, ida_vuelta: m.idaVuelta !== false, dias_entre_jornadas: m.diasEntreJornadas ?? 7, equipos: m.equipos.length },
+    etiqueta: 'Resultados, eventos y estadísticas generados por el simulador; no corresponden al torneo oficial.',
+    equipos: m.equipos.map(({ id }) => lado(id)),
+    jornadas: m.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => {
+      const r = jugado.get(`${j.numero}|${p.local}`);
+      return { indice: i, local: lado(p.local), visita: lado(p.visita), estado: r ? 'simulado' : 'pendiente', marcador: r ? [r.goles_local, r.goles_visita] : null };
+    }) })),
+    clasificacion: m.partidos.length ? resumen(m).clasificacion.map((x) => ({ ...x, logo: equipo.get(x.equipo_id)?.logo ?? null })) : [],
+  });
+};
+exports.partidoSim = async (req, res) => {
+  const [n, jornada, indice] = ['temporada', 'jornada', 'indice'].map((k) => Number(req.query[k]));
+  const t = [n, jornada, indice].every(Number.isInteger) && await Sim.temporada(n);
+  const cruce = t?.mundo?.calendario[jornada - 1]?.partidos[indice];
+  if (!cruce) return res.status(404).json({ error: 'Ese partido no existe' });
+  const m = t.mundo, { equipo, jugador } = nombres(m), dia = m.calendario[jornada - 1];
+  const p = m.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
+  const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+  res.json({
+    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : 'pendiente',
+    etiqueta: 'Partido simulado: resultado y eventos generados, no oficiales.',
+    marcador: p ? [p.goles_local, p.goles_visita] : null,
+    eventos: p ? p.eventos.map((ev) => ({ minuto: ev.minuto, tipo: ev.tipo, equipo: equipo.get(ev.equipo)?.nombre ?? null,
+      jugador: jugador.get(ev.jugador ?? ev.sale) ?? null, asistencia: ev.asistente ? jugador.get(ev.asistente) ?? null : null, entra: ev.entra ? jugador.get(ev.entra) ?? null : null })) : [],
+  });
 };

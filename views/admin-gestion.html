@@ -26,7 +26,7 @@
   </style>
 </head>
 <body>
-<header class="barra-top"><div class="in"><a class="marca" href="/admin">PELOTEROS</a><strong>Gestión</strong><span class="espacio"></span><a class="btn btn-2" href="/admin/cuentas">Ojeadores</a><a class="btn btn-2" href="/admin">← Panel</a><button class="btn btn-2" type="button" id="salirAdmin">Cerrar sesión</button></div></header>
+<header class="barra-top"><div class="in"><a class="marca" href="/admin">PELOTEROS</a><strong>Gestión</strong><span class="espacio"></span><a class="btn btn-2" href="/admin/calendario">Calendario</a><a class="btn btn-2" href="/admin/cuentas">Ojeadores</a><a class="btn btn-2" href="/admin">← Panel</a><button class="btn btn-2" type="button" id="salirAdmin">Cerrar sesión</button></div></header>
 <main class="contenido">
   <p class="mensaje" id="mensaje" role="alert"></p>
   <section class="caja" id="tablero"><h2>Panel de control</h2>
@@ -77,7 +77,7 @@
   <section class="caja"><h2>Temporada simulada</h2>
     <p id="jornada"></p>
     <div class="acciones-form"><button class="btn" id="avanzar">Simular siguiente jornada</button><button class="btn btn-2" id="completa">Simular temporada completa</button><button class="btn btn-peligro" id="reiniciar">Nueva temporada simulada</button><button class="btn btn-2" id="prueba">Publicar evento de prueba</button></div>
-    <div class="acciones-form"><label class="campo">Modo carrera: simular<select id="nTemporadas"><option value="1">1 temporada</option><option value="2">2 temporadas</option><option value="3" selected>3 temporadas</option><option value="5">5 temporadas</option></select></label><button class="btn" id="carrera">Simular temporadas seguidas</button></div>
+    <div class="acciones-form"><a class="btn" href="/admin/calendario">Abrir calendario y avanzar hasta un año</a></div>
     <p class="nota">Cada temporada es un año (la 1 es 2027). Al empezar una nueva, la cantera ficticia guarda su temporada, cumple años, crece en pretemporada y llegan de 1 a 3 juveniles nuevos por equipo. Una temporada terminada queda cerrada con su campeón y su mejor joven promesa (o vacante). «Nueva temporada» empieza otra con otra semilla. El evento de prueba es una notificación etiquetada para todos los ojeadores verificados; no describe a ningún jugador.</p>
     <p class="mensaje ok" id="simAviso" role="status" aria-live="polite"></p>
   </section>

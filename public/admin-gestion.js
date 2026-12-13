@@ -138,16 +138,6 @@
     $('reiniciar').disabled = false;
     await cargar();
   };
-  $('carrera').addEventListener('click', async () => {
-    const n = Number($('nTemporadas').value), botones = [$('avanzar'), $('completa'), $('reiniciar'), $('carrera')];
-    if (!confirm(`¿Simular ${n} temporada(s) completas seguidas? Si la actual terminó se empieza la siguiente (un año después): la cantera ficticia crece y llegan juveniles nuevos. La liga real no cambia.`)) return;
-    botones.forEach((b) => { b.disabled = true; });
-    $('simAviso').textContent = `Simulando ${n} temporada(s)… los resultados se publican al confirmarse.`;
-    try { const r = await api('/api/admin/simulacion/carrera', { cantidad: n }); $('simAviso').textContent = `Confirmado: temporada ${r.temporada} (${r.anio}) terminada. El portal ya lo muestra.`; }
-    catch { $('simAviso').textContent = ''; }
-    botones.forEach((b) => { b.disabled = false; });
-    await cargar();
-  });
   $('avanzar').addEventListener('click', simular(false));
   $('completa').addEventListener('click', simular(true));
   $('prueba').addEventListener('click', async () => {

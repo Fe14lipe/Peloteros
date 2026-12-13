@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendario · Peloteros</title>
+  <link rel="stylesheet" href="/tema.css">
+  <style>
+    .cal-main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+    .cal-cab { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+    .cal-cab h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: .02em; text-transform: uppercase; }
+    .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--borde); color: var(--suave); }
+    .chip.simulado { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
+    .chip.pendiente { color: var(--info); border-color: var(--info); }
+    .aviso-sim { grid-column: 1 / -1; margin: 0; padding: 8px 12px; border: 1px dashed var(--aviso); border-radius: 10px; color: var(--aviso); font-size: 13px; }
+    .mesnav { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .mesnav h2 { margin: 0; flex: 1; font-size: 20px; text-transform: capitalize; }
+    .mesnav button { min-width: 44px; }
+    .rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .dsem { font-size: 12px; color: var(--suave); text-transform: uppercase; padding: 0 6px 4px; }
+    .dia { position: relative; min-height: 104px; min-width: 0; padding: 6px 7px; border-radius: 6px; background: var(--superficie); border: 1px solid var(--borde); color: var(--texto); text-align: left; font: inherit; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+    .dia:hover { border-color: var(--suave); }
+    .dia.fuera { opacity: .4; }
+    .dia .num { font-size: 22px; font-weight: 800; line-height: 1; }
+    .dia.con { background: linear-gradient(135deg, #1b4a7a, #12345a); border-color: #2f6aa3; }
+    .dia.con.simulado { background: linear-gradient(135deg, #2a5f1f, #1d3d2a); border-color: var(--acento); }
+    .dia.sel { outline: 3px solid var(--acento); outline-offset: 1px; }
+    .dia .jor { font-size: 11px; font-weight: 700; color: var(--suave); }
+    .dia.simulado .jor { color: var(--acento); }
+    .mini { display: flex; align-items: center; gap: 3px; font-size: 10px; color: var(--suave); min-width: 0; }
+    .mini img, .mini .ini { width: 18px; height: 18px; flex: none; }
+    .mas { font-size: 10px; color: var(--suave); }
+    .cuenta { display: none; }
+    .escudo { object-fit: contain; }
+    .ini { display: inline-grid; place-items: center; border-radius: 50%; background: var(--superficie-2); color: var(--acento); font-weight: 800; font-size: 9px; border: 1px solid var(--borde); }
+    .lado { position: sticky; top: 12px; display: grid; gap: 14px; }
+    .anio { font-size: 52px; font-weight: 800; line-height: 1; color: var(--suave); }
+    .mesgrande { font-size: 20px; font-weight: 800; text-transform: uppercase; }
+    .leyenda { display: grid; gap: 6px; font-size: 13px; }
+    .leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+    .lado .btn { width: 100%; margin-top: 8px; text-align: center; }
+    .lado .campo input, .lado .campo select { font-size: 15px; }
+    .barra { height: 10px; border-radius: 99px; background: var(--superficie-2); overflow: hidden; }
+    .barra i { display: block; height: 100%; background: var(--acento); width: 0; transition: width .3s; }
+    .plan { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+    .equipos-sel { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; font-size: 13px; margin-top: 6px; }
+    .equipos-sel label { display: flex; align-items: center; gap: 8px; color: var(--texto); }
+    .equipos-sel input { display: inline-block; width: auto; margin: 0; flex: none; }
+    .partidos { display: grid; gap: 8px; }
+    .partido { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borde); color: var(--texto); font: inherit; text-align: left; cursor: pointer; width: 100%; }
+    .partido:hover { border-color: var(--acento); }
+    .eq { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+    .eq.vis { justify-content: flex-end; text-align: right; }
+    .eq img, .eq .ini { width: 34px; height: 34px; flex: none; font-size: 12px; }
+    .marcador { font-size: 20px; font-weight: 800; min-width: 64px; text-align: center; }
+    dialog { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: 14px; width: min(560px, calc(100vw - 24px)); padding: 18px; }
+    dialog::backdrop { background: rgba(4, 12, 22, .75); }
+    .det-eqs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 14px 0; text-align: center; }
+    .det-eqs img, .det-eqs .ini { width: 56px; height: 56px; font-size: 16px; }
+    .det-eqs strong { display: block; overflow-wrap: anywhere; margin-top: 6px; }
+    .eventos { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 14px; max-height: 40vh; overflow-y: auto; }
+    .eventos b { display: inline-block; min-width: 34px; color: var(--acento); }
+    .tabla { overflow-x: auto; }
+    #mensaje:empty { display: none; }
+    .eqt { display: flex; align-items: center; gap: 8px; min-width: 9em; }
+    .eqt img, .eqt .ini { width: 22px; height: 22px; flex: none; font-size: 8px; }
+    .tabla table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .tabla th, .tabla td { padding: 6px 8px; border-bottom: 1px solid var(--borde); text-align: left; }
+    .tabla td.n, .tabla th.n { text-align: right; }
+    @media (max-width: 900px) {
+      .cal-main { grid-template-columns: minmax(0, 1fr); }
+      .lado { position: static; }
+      .anio { font-size: 38px; }
+    }
+    @media (max-width: 640px) {
+      .cal-main { padding: 14px 10px 40px; }
+      .rejilla { gap: 3px; }
+      .dsem { padding: 0 2px 2px; font-size: 10px; text-align: center; }
+      .dia { min-height: 54px; padding: 4px; align-items: center; }
+      .dia .num { font-size: 16px; }
+      .dia .jor, .dia .mini, .dia .mas { display: none; }
+      .dia .cuenta { display: block; font-size: 11px; font-weight: 800; color: var(--acento); }
+      .partido { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+      .partido .chip { grid-column: 1 / -1; justify-self: center; }
+      .eq { flex-direction: column; text-align: center; font-size: 13px; }
+      .eq.vis { flex-direction: column-reverse; justify-content: center; text-align: center; }
+      .eq img, .eq .ini { width: 28px; height: 28px; }
+      .marcador { min-width: 48px; font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+<header class="barra-top"><div class="in"><a class="marca" href="/admin">PELOTEROS</a><strong>Calendario</strong><span class="espacio"></span><a class="btn btn-2" href="/admin/gestion">Gestión</a><button class="btn btn-2" type="button" id="salirAdmin">Cerrar sesión</button></div></header>
+<main class="cal-main">
+  <div class="cal-cab">
+    <h1>Calendario</h1>
+    <label class="campo" style="margin:0">Temporada <select id="selTemporada" aria-label="Temporada simulada"></select></label>
+    <span class="chip" id="estadoTemp"></span>
+  </div>
+  <p class="aviso-sim" id="avisoSim">Simulación con equipos y plantillas de la liga. Los resultados, eventos y estadísticas son generados y no corresponden al torneo oficial.</p>
+  <p class="mensaje" id="mensaje" role="alert" style="grid-column:1/-1;margin:0"></p>
+
+  <div style="min-width:0;display:grid;gap:18px">
+    <section class="caja" aria-label="Calendario mensual">
+      <div class="mesnav">
+        <button class="btn btn-2" type="button" id="mesAnt" aria-label="Mes anterior">‹</button>
+        <h2 id="tituloMes" aria-live="polite"></h2>
+        <select id="selAnio" aria-label="Año"></select>
+        <button class="btn btn-2" type="button" id="mesSig" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="rejilla" id="semana" aria-hidden="true"></div>
+      <div class="rejilla" id="rejilla" style="margin-top:4px"></div>
+    </section>
+    <section class="caja" id="dia" aria-live="polite"></section>
+    <section class="caja"><h2>Clasificación <span class="chip">simulado</span></h2><div class="tabla" id="clasificacion"></div></section>
+    <section class="caja"><h2>Temporadas anteriores</h2><div class="tabla" id="historial"></div></section>
+  </div>
+
+  <aside class="lado">
+    <div class="caja">
+      <div class="anio" id="anioGrande"></div>
+      <div class="mesgrande" id="mesGrande"></div>
+      <p id="resumenTemp" class="nota"></p>
+      <div class="leyenda">
+        <span><i style="background:linear-gradient(135deg,#1b4a7a,#12345a)"></i>Partidos pendientes</span>
+        <span><i style="background:linear-gradient(135deg,#2a5f1f,#1d3d2a);border:1px solid var(--acento)"></i>Jornada simulada</span>
+        <span><i style="outline:2px solid var(--acento);background:transparent"></i>Día seleccionado</span>
+      </div>
+    </div>
+    <div class="caja" id="controles">
+      <h2>Simular</h2>
+      <button class="btn" type="button" id="bJornada">Avanzar una jornada</button>
+      <button class="btn btn-2" type="button" id="bResto">Simular el resto de la temporada</button>
+      <label class="campo">Avanzar hasta el año<input type="number" id="anioObjetivo" min="2027" max="2100" step="1"></label>
+      <button class="btn btn-2" type="button" id="bPlan">Ver qué se va a simular</button>
+      <div id="plan"></div>
+      <div id="progreso" hidden>
+        <p class="nota" id="progTexto" role="status" aria-live="polite"></p>
+        <div class="barra" role="progressbar" aria-label="Progreso de la simulación" aria-valuemin="0" aria-valuemax="100" id="progBarra"><i></i></div>
+        <ul class="plan" id="progCerradas"></ul>
+      </div>
+    </div>
+    <details class="caja" id="nueva">
+      <summary><strong>Crear temporada</strong></summary>
+      <p class="nota" id="nuevaNota"></p>
+      <form id="fNueva">
+        <label class="campo">Fecha de inicio<input type="date" name="fecha_inicio" required></label>
+        <label class="campo">Formato<select name="ida_vuelta"><option value="true">Ida y vuelta</option><option value="false">Solo ida</option></select></label>
+        <label class="campo">Días entre jornadas<input type="number" name="dias" min="1" max="14" value="7" required></label>
+        <fieldset class="campo" style="border:0;padding:0;margin-top:12px"><legend>Equipos participantes</legend><div class="equipos-sel" id="equiposSel"></div></fieldset>
+        <p class="nota" id="nuevaResumen"></p>
+        <button class="btn" id="bNueva">Crear temporada</button>
+      </form>
+    </details>
+  </aside>
+</main>
+<dialog id="detalle" aria-labelledby="detTitulo">
+  <form method="dialog" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <h2 id="detTitulo" style="margin:0;font-size:18px"></h2><button class="btn btn-2" aria-label="Cerrar">✕</button>
+  </form>
+  <div id="detCuerpo"></div>
+</dialog>
+<script src="/admin-calendario.js"></script>
+</body>
+</html>

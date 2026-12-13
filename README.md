@@ -181,6 +181,20 @@ npm start
 - **Simulación**: solo administración. Dos avances simultáneos de la misma jornada → uno se aplica y el otro recibe 409; los botones se bloquean
   mientras corre y el portal se actualiza al confirmarse.
 
+### Calendario y temporadas simuladas (`/admin/calendario`)
+
+- Calendario mensual de la temporada simulada con todos los equipos de Máxima: escudos, local contra visitante, jornadas pendientes (azul),
+  simuladas (verde) y el día seleccionado (borde lima). Al elegir un día se listan sus partidos; cada partido abre su jornada, fecha, estado,
+  resultado y eventos. Se puede consultar cualquier temporada cerrada desde la migración `013`, con su clasificación y su campeón.
+- Cada temporada es un año (la 1 es 2027). **Crear temporada**: fecha de inicio dentro de su año, ida y vuelta o solo ida, días entre jornadas
+  y equipos participantes; se valida que la última jornada caiga en el mismo año. Solo se puede crear la siguiente cuando la actual terminó;
+  si la actual aún no empieza, se reconfigura.
+- **Avanzar hasta un año** (`GET /api/admin/simulacion/plan?anio=`, `POST /api/admin/simulacion/hasta`): primero muestra qué temporadas y
+  jornadas se simularán. Después las procesa una a una con el motor de siempre, igual que al avanzar a mano (resultados, estadísticas,
+  evaluaciones, alertas y novedades), y guarda cada temporada al cerrarse, con su instantánea completa (calendario, partidos con eventos,
+  plantillas y estadísticas). El avance se consulta en `GET /api/admin/simulacion/progreso`. Mientras corre, los demás avances responden 409.
+  Si algo falla, lo confirmado se conserva y la temporada en curso no se marca como terminada.
+
 ## API REST
 
 | Método | Ruta | Acción | Protegida |

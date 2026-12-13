@@ -10,12 +10,39 @@ const Novedades = require('./novedades');
 const Cantera = require('../services/cantera');
 const { media } = require('../services/atributos');
 const { edadEn } = require('../services/edad');
+const { sumarDias } = require('../services/calendario');
 
 const NOMBRE = 'maxima';
 // Año de cada temporada simulada: la 1 se juega en 2027 (su fecha de inicio de siempre), la 2 en 2028…
 const anioDe = (temporada) => 2026 + temporada;
 const inicioDe = (temporada) => `${anioDe(temporada)}-01-10`;
 exports.anioDe = anioDe;
+
+// --- Formato de una temporada: fecha de inicio (dentro de su año), ida y vuelta, días entre jornadas y equipos ---
+const jornadasDe = (equipos, idaVuelta) => (equipos % 2 ? equipos : equipos - 1) * (idaVuelta ? 2 : 1);
+exports.jornadasDe = jornadasDe;
+// La siguiente temporada repite el formato de la anterior, un año después (el 29 de febrero pasa al 28 si hace falta)
+function formatoPorDefecto(temporada, anterior = null) {
+  if (!anterior?.fechaInicio) return { fechaInicio: inicioDe(temporada), idaVuelta: true, diasEntreJornadas: 7, equipos: null };
+  let fecha = `${anioDe(temporada)}${anterior.fechaInicio.slice(4)}`;
+  if (fecha.endsWith('-02-29') && sumarDias(fecha, 0) !== fecha) fecha = fecha.replace('-02-29', '-02-28');
+  return { fechaInicio: fecha, idaVuelta: anterior.idaVuelta !== false, diasEntreJornadas: anterior.diasEntreJornadas ?? 7, equipos: anterior.equipos.map((e) => e.id) };
+}
+exports.formatoPorDefecto = formatoPorDefecto;
+// Devuelve el texto del error, o null si el formato es válido
+function validarFormato(f, temporada, disponibles) {
+  const anio = anioDe(temporada), equipos = f.equipos ?? disponibles;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.fechaInicio)) || sumarDias(f.fechaInicio, 0) !== f.fechaInicio) return 'Fecha de inicio inválida (AAAA-MM-DD)';
+  if (Number(f.fechaInicio.slice(0, 4)) !== anio) return `La temporada ${temporada} corresponde a ${anio}: la fecha de inicio debe estar en ese año`;
+  if (typeof f.idaVuelta !== 'boolean') return 'Indica si es a ida y vuelta';
+  if (!Number.isInteger(f.diasEntreJornadas) || f.diasEntreJornadas < 1 || f.diasEntreJornadas > 14) return 'Los días entre jornadas deben ser de 1 a 14';
+  if (!Array.isArray(equipos) || equipos.length < 2 || new Set(equipos).size !== equipos.length || equipos.some((id) => !disponibles.includes(id))) return 'Elige al menos 2 equipos de Máxima, sin repetir';
+  const fin = sumarDias(f.fechaInicio, (jornadasDe(equipos.length, f.idaVuelta) - 1) * f.diasEntreJornadas);
+  if (fin.slice(0, 4) !== String(anio)) return `Con ese formato la última jornada caería el ${fin}: la temporada debe terminar dentro de ${anio}`;
+  return null;
+}
+exports.validarFormato = validarFormato;
+const fallo = (status, mensaje) => Object.assign(new Error(mensaje), { status });
 const semillaDe = (temporada) => (temporada === 1 ? 'maxima' : `maxima-${temporada}`); // otra semilla por temporada: resultados distintos
 
 const equiposMaxima = async (c = db) => (await c.query(
@@ -24,12 +51,12 @@ const equiposMaxima = async (c = db) => (await c.query(
 
 // Instantánea de equipos y plantillas de la liga real en este momento, más la cantera FICTICIA con los atributos
 // que conserva de temporadas anteriores (fecha de nacimiento y potencial del escenario: con ellos sí hay desarrollo).
-async function mundoNuevo(semilla, temporada, c = db) {
-  const equipos = await equiposMaxima(c);
+async function mundoNuevo(semilla, temporada, c = db, formato = formatoPorDefecto(temporada)) {
+  const equipos = (await equiposMaxima(c)).filter((e) => !formato.equipos || formato.equipos.includes(e.id));
   const { rows: jugadores } = await c.query(
     `SELECT j.id, j.nombre, j.posicion, j.equipo_id, to_char(k.nacimiento, 'YYYY-MM-DD') AS nacimiento, k.atributos, k.potencial, k.estrellas, k.temporada_ingreso
      FROM jugadores j LEFT JOIN sim_cantera k ON k.jugador_id = j.id WHERE j.equipo_id = ANY($1) AND NOT j.archivado ORDER BY j.id`, [equipos.map((e) => e.id)]);
-  const m = crearMundoLiga({ equipos, jugadores, semilla, fechaInicio: inicioDe(temporada) });
+  const m = crearMundoLiga({ equipos, jugadores, semilla, fechaInicio: formato.fechaInicio, idaVuelta: formato.idaVuelta, diasEntreJornadas: formato.diasEntreJornadas });
   const cantera = new Map(jugadores.filter((j) => j.potencial != null).map((j) => [j.id, j]));
   for (const j of m.jugadores) {
     const k = cantera.get(j.id);
@@ -37,13 +64,14 @@ async function mundoNuevo(semilla, temporada, c = db) {
     Object.assign(j, { nacimiento: k.nacimiento, ficticio: true, cantera: { estrellas: k.estrellas, temporada_ingreso: k.temporada_ingreso } });
     Object.assign(j.interno, { atributos: k.atributos, latente: k.potencial });
   }
-  return Object.assign(m, { temporada, anio: anioDe(temporada) });
+  return Object.assign(m, { temporada, anio: anioDe(temporada), diasEntreJornadas: formato.diasEntreJornadas });
 }
 
 // Juveniles ficticios que ingresan a cada equipo al empezar la temporada `temporada`
-async function ingresarCantera(c, escenarioId, temporada) {
+async function ingresarCantera(c, escenarioId, temporada, formato = formatoPorDefecto(temporada)) {
   const usados = new Set((await c.query('SELECT nombre FROM jugadores')).rows.map((r) => r.nombre));
-  const nuevos = Cantera.ingreso({ equipos: await equiposMaxima(c), temporada, fechaInicio: inicioDe(temporada), semilla: NOMBRE, nombresUsados: usados });
+  const equipos = (await equiposMaxima(c)).filter((e) => !formato.equipos || formato.equipos.includes(e.id)); // solo los participantes
+  const nuevos = Cantera.ingreso({ equipos, temporada, fechaInicio: formato.fechaInicio, semilla: NOMBRE, nombresUsados: usados });
   for (const n of nuevos) {
     const { rows: [j] } = await c.query(
       "INSERT INTO jugadores (nombre, posicion, equipo_id, origen, edad) VALUES ($1, $2, $3, 'simulado', $4) RETURNING id", [n.nombre, n.posicion, n.equipo_id, n.edad]);
@@ -127,10 +155,11 @@ exports.avanzar = async (desde = null, completa = false) => {
       const stats = Object.fromEntries(e.mundo.jugadores.map((j) => [j.id, { ...e.mundo.estadisticas[j.id], equipo_id: j.equipo_id,
         lesiones: e.mundo.partidos.reduce((s, p) => s + p.participaciones.filter((x) => x.jugador_id === j.id && x.lesion).length, 0) }]));
       await c.query(
-        `INSERT INTO sim_temporadas (escenario_id, temporada, semilla, estadisticas, jornadas, campeon_id, campeon, promesa_id, promesa, promesa_detalle, criterio, motivo_vacante)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (escenario_id, semilla) DO NOTHING`,
+        `INSERT INTO sim_temporadas (escenario_id, temporada, semilla, estadisticas, jornadas, campeon_id, campeon, promesa_id, promesa, promesa_detalle, criterio, motivo_vacante, mundo)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (escenario_id, semilla) DO NOTHING`,
         [e.id, e.temporada, e.semilla, JSON.stringify(stats), total, cierre.campeon_id, cierre.campeon, cierre.promesa_id, cierre.promesa,
-          cierre.promesa_detalle && JSON.stringify(cierre.promesa_detalle), cierre.criterio, cierre.motivo_vacante]);
+          cierre.promesa_detalle && JSON.stringify(cierre.promesa_detalle), cierre.criterio, cierre.motivo_vacante,
+          JSON.stringify({ ...e.mundo, historial: [] })]); // instantánea: calendario, partidos, plantillas y estadísticas (sin las evaluaciones por jornada)
     }
     await c.query('COMMIT');
   } catch (err) { await c.query('ROLLBACK'); throw err; } finally { c.release(); }
@@ -143,40 +172,110 @@ exports.avanzar = async (desde = null, completa = false) => {
 // Nueva temporada (un año después) desde la jornada 1, con otra semilla y una instantánea actual de las plantillas.
 // La cantera ficticia guarda su temporada, crece en pretemporada, cumple años y llegan juveniles nuevos.
 // Seguimientos, procesos y temporadas cerradas se conservan (ids de origen).
-exports.reiniciar = async () => {
+// Solo si la actual terminó (su resultado ya quedó guardado). Si la actual aún no empieza, se reconfigura esa misma temporada.
+// `pedido`: formato opcional { fechaInicio, idaVuelta, diasEntreJornadas, equipos }; lo que falte se toma de la temporada anterior.
+exports.reiniciar = async (pedido = {}) => {
   await exports.cargar();
   const c = await db.connect();
-  let e, temporada, ingresos;
+  let e, temporada, ingresos = 0, formato, nuevo;
   try {
     await c.query('BEGIN');
-    ({ rows: [e] } = await c.query('SELECT id, temporada, mundo FROM sim_escenarios WHERE nombre = $1 AND NOT archivado FOR UPDATE', [NOMBRE]));
-    await cerrarCantera(c, e);
-    temporada = e.temporada + 1;
-    ingresos = await ingresarCantera(c, e.id, temporada);
+    ({ rows: [e] } = await c.query('SELECT id, jornada, temporada, mundo FROM sim_escenarios WHERE nombre = $1 AND NOT archivado FOR UPDATE', [NOMBRE]));
+    const total = e.mundo.calendario.length, sinEmpezar = e.jornada === 0;
+    if (!sinEmpezar && e.jornada < total) throw fallo(409, `La temporada ${e.temporada} va en la jornada ${e.jornada} de ${total}: termínala antes de crear otra`);
+    temporada = sinEmpezar ? e.temporada : e.temporada + 1;
+    const limpio = Object.fromEntries(Object.entries(pedido).filter(([, v]) => v !== undefined && v !== null));
+    formato = { ...formatoPorDefecto(temporada, sinEmpezar ? null : e.mundo), ...limpio };
+    const error = validarFormato(formato, temporada, (await equiposMaxima(c)).map((x) => x.id));
+    if (error) throw fallo(400, error);
+    if (!sinEmpezar) {
+      await cerrarCantera(c, e);
+      ingresos = await ingresarCantera(c, e.id, temporada, formato);
+    }
     await c.query('UPDATE sim_escenarios SET mundo = $2, jornada = 0, temporada = $3, semilla = $4, actualizado_en = now() WHERE id = $1',
-      [e.id, JSON.stringify(await mundoNuevo(semillaDe(temporada), temporada, c)), temporada, semillaDe(temporada)]);
+      [e.id, JSON.stringify(nuevo = await mundoNuevo(semillaDe(temporada), temporada, c, formato)), temporada, semillaDe(temporada)]);
     await c.query('COMMIT');
   } catch (err) { await c.query('ROLLBACK'); throw err; } finally { c.release(); }
-  await Alertas.borrarDeEscenario(e.id); // las alertas describen jornadas que ya no existen
-  return { temporada, anio: anioDe(temporada), ingresos };
+  await Alertas.borrarDeEscenario(e.id); // las alertas describen jornadas de la temporada anterior
+  return { temporada, anio: anioDe(temporada), ingresos, jornadas: nuevo.calendario.length, equipos: nuevo.equipos.length, fechaInicio: nuevo.fechaInicio };
 };
 
-// Modo carrera: simula `cantidad` temporadas completas seguidas (si la actual terminó, empieza la siguiente).
+// --- Avance hasta un año objetivo, jornada por jornada con el motor de siempre ---
+// Cada jornada se confirma por separado (resultados, estadísticas, evaluaciones, alertas y novedades) y cada temporada
+// queda guardada al cerrarse antes de empezar la siguiente. Si algo falla, lo ya confirmado se conserva y el resto no se toca.
 // ponytail: candado en memoria de un solo proceso; con varias instancias usar pg_advisory_lock.
-let enCurso = false;
-exports.carrera = async (cantidad) => {
-  if (enCurso) return null;
-  enCurso = true;
+let progreso = { estado: 'libre' };
+exports.progreso = () => progreso;
+exports.ocupado = () => progreso.estado === 'en_curso';
+const MAX_ANIOS = 10;
+
+// Qué se va a simular para llegar a `anioObjetivo` (incluido): la temporada actual si no terminó, y las siguientes completas
+exports.plan = async (anioObjetivo) => {
+  const e = await exports.cargar(), total = e.mundo.calendario.length, terminada = e.jornada >= total, anio = anioDe(e.temporada);
+  if (!Number.isInteger(anioObjetivo)) return { error: 'Indica el año objetivo' };
+  if (anioObjetivo < anio || (terminada && anioObjetivo === anio)) return { error: `La simulación ya llegó a ${anio}${terminada ? ' (terminada)' : ''}: elige un año posterior` };
+  if (anioObjetivo > anio + MAX_ANIOS) return { error: `Como máximo ${MAX_ANIOS} años por proceso (hasta ${anio + MAX_ANIOS})` };
+  const formato = formatoPorDefecto(e.temporada + 1, e.mundo), siguientes = jornadasDe(formato.equipos.length, formato.idaVuelta);
+  const temporadas = [];
+  if (!terminada) temporadas.push({ temporada: e.temporada, anio, jornadas: total - e.jornada, desde_jornada: e.jornada + 1, nueva: false });
+  for (let a = anio + 1; a <= anioObjetivo; a++) temporadas.push({ temporada: a - 2026, anio: a, jornadas: siguientes, desde_jornada: 1, nueva: true, fecha_inicio: `${a}${formato.fechaInicio.slice(4)}` });
+  return { actual: { temporada: e.temporada, anio, jornada: e.jornada, total }, objetivo: anioObjetivo, temporadas,
+    jornadas: temporadas.reduce((n, t) => n + t.jornadas, 0), equipos: formato.equipos.length };
+};
+
+// Inicia el proceso en segundo plano y responde enseguida con el plan; el avance se consulta con `progreso()`
+exports.iniciarHasta = async (anioObjetivo) => {
+  if (exports.ocupado()) return { ocupado: true };
+  progreso = { estado: 'en_curso', preparando: true };
+  const plan = await exports.plan(anioObjetivo).catch((err) => ({ error: err.message }));
+  if (plan.error) { progreso = { estado: 'libre' }; return plan; }
+  progreso = { estado: 'en_curso', objetivo: anioObjetivo, plan, jornadas_hechas: 0, jornadas_total: plan.jornadas, cerradas: [], inicio: new Date().toISOString() };
+  correr(anioObjetivo);
+  return { plan };
+};
+async function correr(objetivo) {
   try {
-    let r;
-    for (let i = 0; i < cantidad; i++) {
+    for (;;) {
       let e = await exports.cargar();
-      if (e.jornada >= e.mundo.calendario.length) { await exports.reiniciar(); e = await leer(); }
-      r = await exports.avanzar(e.jornada, true);
+      if (e.jornada >= e.mundo.calendario.length) {
+        if (anioDe(e.temporada) >= objetivo) break;
+        await exports.reiniciar();
+        e = await leer();
+      }
+      Object.assign(progreso, { temporada: e.temporada, anio: anioDe(e.temporada), jornada: e.jornada, total: e.mundo.calendario.length });
+      const r = await exports.avanzar(e.jornada, false);
+      if (!r.avanzo) throw new Error('La simulación cambió durante el proceso; se detuvo sin tocar nada más');
+      progreso.jornada = r.jornada;
+      progreso.jornadas_hechas++;
+      if (r.jornada === r.total) {
+        const { rows: [t] } = await db.query('SELECT campeon FROM sim_temporadas WHERE escenario_id = $1 AND temporada = $2 ORDER BY id DESC LIMIT 1', [e.id, e.temporada]);
+        progreso.cerradas.push({ temporada: e.temporada, anio: anioDe(e.temporada), campeon: t?.campeon ?? null });
+      }
     }
-    const fin = await leer();
-    return { ...r, temporada: fin.temporada, anio: anioDe(fin.temporada) };
-  } finally { enCurso = false; }
+    progreso.estado = 'terminado';
+  } catch (err) {
+    console.error(err);
+    Object.assign(progreso, { estado: 'error', error: err.message });
+  }
+  progreso.fin = new Date().toISOString();
+}
+
+// --- Consulta de temporadas: la actual (en curso) y las cerradas, con su instantánea si se guardó ---
+exports.listaTemporadas = async () => {
+  const e = await exports.cargar();
+  const { rows } = await db.query(
+    `SELECT t.temporada, t.campeon, t.promesa, t.jornadas, t.mundo IS NOT NULL AS con_detalle, t.cerrada_en FROM sim_temporadas t
+     JOIN sim_escenarios s ON s.id = t.escenario_id AND s.id = $1 ORDER BY t.temporada DESC`, [e.id]);
+  const actual = rows.some((r) => r.temporada === e.temporada) ? [] // ya cerrada: figura entre las cerradas
+    : [{ temporada: e.temporada, campeon: null, jornadas: e.mundo.calendario.length, jugadas: e.jornada, con_detalle: true, en_curso: true }];
+  return [...actual, ...rows].map((t) => ({ ...t, anio: anioDe(t.temporada) }));
+};
+exports.temporada = async (temporada) => {
+  const e = await exports.cargar();
+  const { rows: [t] } = await db.query('SELECT campeon, mundo FROM sim_temporadas WHERE escenario_id = $1 AND temporada = $2 ORDER BY id DESC LIMIT 1', [e.id, temporada]);
+  if (temporada === e.temporada) return { temporada, anio: anioDe(temporada), mundo: e.mundo, jornada: e.jornada, cerrada: Boolean(t), campeon: t?.campeon ?? null };
+  if (!t) return null;
+  return { temporada, anio: anioDe(temporada), mundo: t.mundo, jornada: t.mundo?.jornadaActual ?? null, cerrada: true, campeon: t.campeon };
 };
 
 // Cantera ficticia: estado actual (media en vivo del mundo) e historial por temporada. `conPotencial` solo para administración.
