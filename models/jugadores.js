@@ -11,7 +11,7 @@ const SELECT = `
          EXISTS (SELECT 1 FROM guardados g WHERE g.jugador_id = j.id AND g.usuario = $1) AS guardado
   FROM jugadores j JOIN equipos e ON e.id = j.equipo_id JOIN ligas l ON l.id = e.liga_id`;
 
-exports.listar = (usuario) => q(`${SELECT} WHERE NOT j.archivado ORDER BY media DESC NULLS LAST, j.nombre`, [usuario]);
+exports.listar = (usuario) => q(`${SELECT} WHERE NOT j.archivado AND j.origen <> 'simulado' ORDER BY media DESC NULLS LAST, j.nombre`, [usuario]);
 exports.obtener = async (id, usuario) => (await q(`${SELECT} WHERE j.id = $2`, [usuario, id]))[0];
 exports.equiposDeLiga = (ligaId) => q('SELECT id, nombre FROM equipos WHERE liga_id = $1 ORDER BY nombre', [ligaId]);
 

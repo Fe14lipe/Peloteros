@@ -4,6 +4,7 @@ const Sim = require('../models/simulacion');
 const Liga = require('../models/liga');
 const { resumen } = require('../services/simulador');
 const config = require('../config/liga');
+const { edadEn } = require('../services/edad');
 
 const idValido = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : null);
 const GRUPO = { POR: 'Arquero', DEF: 'Defensa', DFC: 'Defensa', LD: 'Defensa', LI: 'Defensa', MED: 'Mediocampista', MCD: 'Mediocampista', MC: 'Mediocampista', MCO: 'Mediocampista', DEL: 'Delantero', ED: 'Delantero', EI: 'Delantero', DC: 'Delantero' };
@@ -54,6 +55,7 @@ exports.simulacion = async (req, res) => {
   const equipo = new Map(m.equipos.map((x) => [x.id, x.nombre]));
   const logo = new Map(m.equipos.map((x) => [x.id, x.logo ?? null]));
   const jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
+  const hoySim = m.calendario[Math.max(0, e.jornada - 1)]?.fecha ?? m.fechaInicio;
   res.json({
     ...base, jornada: e.jornada, total: m.calendario.length,
     equipos: m.equipos.map(({ id, nombre, logo: l }) => ({ id, nombre, logo: l ?? null, jugadores: m.jugadores.filter((j) => j.equipo_id === id).length })),
@@ -68,9 +70,22 @@ exports.simulacion = async (req, res) => {
     estadisticas: m.jugadores.map((j) => {
       const s = m.estadisticas[j.id];
       return { id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, equipo: equipo.get(j.equipo_id), logo: logo.get(j.equipo_id), posicion: GRUPO[j.posicion] ?? j.posicion,
-        pj: s.pj, minutos: s.minutos, goles: s.goles, asistencias: s.asistencias, amarillas: s.amarillas, rojas: s.rojas };
+        pj: s.pj, minutos: s.minutos, goles: s.goles, asistencias: s.asistencias, amarillas: s.amarillas, rojas: s.rojas,
+        // Cantera FICTICIA (juveniles inventados): su edad es del escenario, no de una persona real
+        cantera: j.cantera ? { estrellas: j.cantera.estrellas, edad: edadEn(j.nacimiento, hoySim) } : null };
     }),
   });
+};
+
+// Juvenil de la cantera ficticia: valoración, media y evolución por temporada (sin el potencial, que es interno)
+exports.cantera = async (req, res) => {
+  const id = idValido(req.params.id);
+  const j = id && (await Sim.cantera()).find((x) => x.id === id);
+  if (!j) return res.status(404).json({ error: 'No forma parte de la cantera ficticia' });
+  res.json({ id: j.id, nombre: j.nombre, equipo: j.equipo, logo: j.logo, posicion: GRUPO[j.posicion] ?? j.posicion, edad: j.edad, estrellas: j.estrellas,
+    media: j.media, temporada_ingreso: j.temporada_ingreso, actual: j.temporada,
+    historial: j.historial.map((h) => ({ anio: h.anio, edad: h.edad, media_inicio: h.media_inicio, media: h.media, pj: h.pj, minutos: h.minutos, goles: h.goles, asistencias: h.asistencias })),
+    etiqueta: 'Cantera ficticia: juvenil inventado por el simulador. No es un jugador real de la liga.' });
 };
 
 exports.partido = async (req, res) => {

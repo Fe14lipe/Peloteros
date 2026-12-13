@@ -5,11 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gestión · Peloteros</title>
   <link rel="stylesheet" href="/tema.css">
+  <style>
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; }
+    .kpi { background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+    .kpi b { display: block; font-size: 24px; color: var(--acento); line-height: 1.2; }
+    .kpi b.txt { font-size: 17px; overflow-wrap: break-word; hyphens: auto; }
+    .kpi span { font-size: 12px; color: var(--suave); }
+    .kpi small { display: block; margin-top: 4px; font-size: 12px; }
+    .barras { display: grid; gap: 6px; margin-top: 6px; }
+    .barras div { display: grid; grid-template-columns: 9em 1fr 2.5em; gap: 8px; align-items: center; font-size: 13px; }
+    .barras i { display: block; height: 10px; border-radius: 99px; background: var(--acento); min-width: 2px; }
+    .estrellas { color: var(--acento); letter-spacing: 1px; white-space: nowrap; }
+    .estrellas .vacias { opacity: .35; }
+    .evol { display: flex; gap: 4px; align-items: flex-end; height: 34px; }
+    .evol i { display: block; width: 14px; background: var(--acento); border-radius: 3px 3px 0 0; opacity: .55; }
+    .evol i:last-child { opacity: 1; }
+    .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+    .tabla { overflow-x: auto; }
+  </style>
 </head>
 <body>
 <header class="barra-top"><div class="in"><a class="marca" href="/admin">PELOTEROS</a><strong>Gestión</strong><span class="espacio"></span><a class="btn btn-2" href="/admin/cuentas">Ojeadores</a><a class="btn btn-2" href="/admin">← Panel</a><button class="btn btn-2" type="button" id="salirAdmin">Cerrar sesión</button></div></header>
 <main class="contenido">
   <p class="mensaje" id="mensaje" role="alert"></p>
+  <section class="caja" id="tablero"><h2>Panel de control</h2>
+    <p class="nota">Se actualiza al cambiar algo aquí. La cantera de la temporada simulada es <strong>ficticia</strong>: juveniles inventados que no existen en la liga real.</p>
+    <div class="kpis" id="kpis"><p class="nota">Cargando…</p></div>
+    <div class="dos">
+      <div><h3>Cantera ficticia por estrellas</h3><div class="barras" id="bEstrellas"></div></div>
+      <div><h3>Procesos de scouting por estado</h3><div class="barras" id="bProcesos"></div></div>
+    </div>
+    <h3>Cantera ficticia: evolución por temporada</h3>
+    <p class="nota">Estrellas = valoración al ingresar (no cambia). Potencial = techo de desarrollo del escenario; solo lo ve la administración. Las barras muestran la media al cerrar cada temporada y la actual.</p>
+    <div class="tabla" id="tCantera"></div>
+    <h3>Temporadas simuladas cerradas</h3>
+    <div class="tabla" id="tTemporadas"></div>
+  </section>
   <section class="caja" id="datos"><h2>Equipos y plantillas de Máxima</h2>
     <p class="nota">Corrige datos oficiales. Los cambios quedan en la auditoría y el portal se actualiza al guardarlos. Nada se borra: un jugador retirado se archiva y conserva su historial.</p>
     <label class="campo">Equipo<select id="dEquipo" aria-label="Equipo a editar"></select></label>
@@ -45,7 +76,8 @@
   <section class="caja"><h2>Temporada simulada</h2>
     <p id="jornada"></p>
     <div class="acciones-form"><button class="btn" id="avanzar">Simular siguiente jornada</button><button class="btn btn-2" id="completa">Simular temporada completa</button><button class="btn btn-peligro" id="reiniciar">Nueva temporada simulada</button><button class="btn btn-2" id="prueba">Publicar evento de prueba</button></div>
-    <p class="nota">Una temporada terminada queda cerrada con su campeón y su mejor joven promesa (o vacante). «Nueva temporada» empieza otra con otra semilla. El evento de prueba es una notificación etiquetada para todos los ojeadores verificados; no describe a ningún jugador.</p>
+    <div class="acciones-form"><label class="campo">Modo carrera: simular<select id="nTemporadas"><option value="1">1 temporada</option><option value="2">2 temporadas</option><option value="3" selected>3 temporadas</option><option value="5">5 temporadas</option></select></label><button class="btn" id="carrera">Simular temporadas seguidas</button></div>
+    <p class="nota">Cada temporada es un año (la 1 es 2027). Al empezar una nueva, la cantera ficticia guarda su temporada, cumple años, crece en pretemporada y llegan de 1 a 3 juveniles nuevos por equipo. Una temporada terminada queda cerrada con su campeón y su mejor joven promesa (o vacante). «Nueva temporada» empieza otra con otra semilla. El evento de prueba es una notificación etiquetada para todos los ojeadores verificados; no describe a ningún jugador.</p>
     <p class="mensaje ok" id="simAviso" role="status" aria-live="polite"></p>
   </section>
   <section class="caja"><h2>Parámetros del algoritmo de alertas</h2>

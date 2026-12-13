@@ -10,7 +10,7 @@ exports.anotar = (usuarioId, ambito, jugadorId, texto) => q(
 exports.borrarObservacion = (usuarioId, id) => q('DELETE FROM observaciones WHERE id = $2 AND usuario_id = $1 RETURNING id', [usuarioId, id]);
 
 exports.equipoReal = async (id) => (await q('SELECT id, nombre FROM equipos WHERE id = $1', [id]))[0];
-exports.plantilla = (equipoId) => q('SELECT id, nombre FROM jugadores WHERE equipo_id = $1 AND NOT archivado ORDER BY nombre', [equipoId]);
+exports.plantilla = (equipoId) => q("SELECT id, nombre FROM jugadores WHERE equipo_id = $1 AND NOT archivado AND origen <> 'simulado' ORDER BY nombre", [equipoId]);
 exports.equipos = () => q('SELECT id, nombre FROM equipos ORDER BY nombre');
 
 exports.representantes = () => q(

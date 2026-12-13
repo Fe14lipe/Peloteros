@@ -121,7 +121,7 @@ exports.activarRepresentante = async (req, res) => {
 
 exports.simulacion = async (req, res) => {
   const e = await Sim.cargar();
-  res.json({ jornada: e?.jornada ?? 0, total: e?.mundo.calendario.length ?? null, equipos: e?.mundo.equipos.length ?? 0, parametros: await Alertas.parametros() });
+  res.json({ jornada: e?.jornada ?? 0, total: e?.mundo.calendario.length ?? null, equipos: e?.mundo.equipos.length ?? 0, temporada: e?.temporada, anio: e && Sim.anioDe(e.temporada), parametros: await Alertas.parametros() });
 };
 exports.avanzarSimulacion = async (req, res) => {
   const desde = Number(req.body.desde);
@@ -133,9 +133,9 @@ exports.avanzarSimulacion = async (req, res) => {
 };
 exports.reiniciarSimulacion = async (req, res) => {
   if (req.body.confirmar !== true) return res.status(400).json({ error: 'Confirma el reinicio' });
-  await Sim.reiniciar();
-  await Auditoria.registrar(req, 'sim_reiniciar', 'escenario', 0);
-  res.json({ ok: true });
+  const r = await Sim.reiniciar();
+  await Auditoria.registrar(req, 'sim_reiniciar', 'escenario', r.temporada, { anio: r.anio, cantera: r.ingresos });
+  res.json({ ok: true, ...r });
 };
 
 const RANGOS = { observar: [0, 99], destacada: [0, 99], persistencia: [1, 10], ventana: [1, 10], mejora: [1, 30] };
@@ -211,4 +211,21 @@ exports.archivarJugador = async (req, res) => {
   if (!j) return res.status(404).json({ error: 'No existe' });
   await Auditoria.registrar(req, j.archivado ? 'jugador_archivado' : 'jugador_reactivado', 'jugador', id);
   res.json(j);
+};
+
+// --- Panel de control y modo carrera ---
+exports.tablero = async (req, res) => {
+  const [t, e, cantera] = await Promise.all([Datos.tablero(), Sim.cargar(), Sim.cantera(true)]);
+  const tabla = require('../services/simulador').resumen(e.mundo).clasificacion;
+  res.json({ ...t, en_vivo: require('../services/eventos').conectados(),
+    simulacion: { temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: e.mundo.calendario.length, lider: e.jornada ? tabla[0] : null },
+    cantera: { total: cantera.length, por_estrellas: [1, 2, 3, 4, 5].map((s) => cantera.filter((c) => c.estrellas === s).length), jugadores: cantera } });
+};
+exports.carrera = async (req, res) => {
+  const cantidad = Number(req.body.cantidad);
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 5) return res.status(400).json({ error: 'Elige entre 1 y 5 temporadas' });
+  const r = await Sim.carrera(cantidad);
+  if (!r) return res.status(409).json({ error: 'Ya hay una simulación en curso' });
+  await Auditoria.registrar(req, 'sim_carrera', 'escenario', r.temporada, { temporadas: cantidad, anio: r.anio });
+  res.json(r);
 };

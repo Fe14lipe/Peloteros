@@ -10,5 +10,6 @@ router.get('/publico/jugadores/:id', w(P.jugador));
 router.get('/publico/liga/partidos/:id', w(P.partidoReal));
 router.get('/publico/simulacion', w(P.simulacion));
 router.get('/publico/partidos/:jornada/:indice', w(P.partido));
+router.get('/publico/cantera/:id', w(P.cantera));
 
 module.exports = router;

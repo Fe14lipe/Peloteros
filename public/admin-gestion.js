@@ -54,7 +54,7 @@
       [boton(r.activo ? 'Desactivar' : 'Activar', 'btn-2', () => api(`/api/admin/representantes/${r.id}/activo`, { activo: !r.activo }))])) : [el('p', 'No hay representantes registrados.', 'nota')]));
 
     jornada = sim.jornada;
-    $('jornada').textContent = sim.total ? `Jornada ${sim.jornada} de ${sim.total} · ${sim.equipos} equipos de Máxima con sus plantillas. Los resultados son generados.` : 'La temporada simulada aún no empieza.';
+    $('jornada').textContent = sim.total ? `Temporada ${sim.temporada} (${sim.anio}) · jornada ${sim.jornada} de ${sim.total} · ${sim.equipos} equipos de Máxima con sus plantillas. Los resultados son generados.` : 'La temporada simulada aún no empieza.';
     $('avanzar').disabled = $('completa').disabled = sim.total !== null && sim.jornada >= sim.total;
     for (const [k, v] of Object.entries(sim.parametros)) if ($('fParam')[k]) $('fParam')[k].value = v;
 
@@ -67,6 +67,63 @@
         a.accion === 'error_servidor' && a.detalle ? `${a.detalle.metodo} ${a.detalle.ruta}: ${a.detalle.mensaje}` : '']) fila.insertCell().textContent = v;
     }
     $('auditoria').replaceChildren(t);
+    await tablero();
+  }
+
+  // --- Panel de control ---
+  const ESTADO_PROC = { descubierto: 'Descubierto', en_seguimiento: 'En seguimiento', preseleccionado: 'Preseleccionado', observacion_solicitada: 'Observación solicitada',
+    prueba_coordinada: 'Prueba coordinada', en_pausa: 'En pausa', cerrado: 'Cerrado' };
+  function kpi(valor, titulo, extra = '') {
+    const d = el('div', '', 'kpi');
+    d.append(el('b', String(valor), /^[\d/.,—-]+$/.test(String(valor)) ? '' : 'txt'), el('span', titulo)); // texto: letra menor, sin partir palabras
+    if (extra) d.append(el('small', extra));
+    return d;
+  }
+  function barras(destino, filas) {
+    const max = Math.max(1, ...filas.map(([, n]) => n));
+    $(destino).replaceChildren(...filas.map(([t, n]) => {
+      const f = el('div'); const b = el('i'); b.style.width = `${(n / max) * 100}%`;
+      const pista = el('span'); pista.append(b);
+      f.append(el('span', t), pista, el('strong', String(n)));
+      return f;
+    }));
+  }
+  function tablaDe(destino, cols, filas, vacio) {
+    if (!filas.length) return $(destino).replaceChildren(el('p', vacio, 'nota'));
+    const t = el('table');
+    const h = t.createTHead().insertRow(); for (const c of cols) h.append(el('th', c));
+    const b = t.createTBody();
+    for (const f of filas) { const r = b.insertRow(); for (const v of f) { const c = r.insertCell(); typeof v === 'string' || typeof v === 'number' ? (c.textContent = v) : c.append(v); } }
+    $(destino).replaceChildren(t);
+  }
+  async function tablero() {
+    const d = await api('/api/admin/tablero');
+    const s = d.simulacion, sol = d.solicitudes, abiertas = ['registrada', 'en_gestion', 'visita_coordinada', 'observacion_realizada'].reduce((n, k) => n + (sol[k] ?? 0), 0);
+    $('kpis').replaceChildren(
+      kpi(`${s.anio}`, `Temporada simulada ${s.temporada}`, `Jornada ${s.jornada} de ${s.total}`),
+      kpi(s.lider ? s.lider.equipo : '—', 'Líder simulado', s.lider ? `${s.lider.pts} pts en ${s.lider.pj} partidos` : 'Aún no hay partidos'),
+      kpi(d.cantera.total, 'Juveniles en la cantera ficticia', `${d.cantera.por_estrellas[3] + d.cantera.por_estrellas[4]} de 4 o 5 estrellas`),
+      kpi(d.ojeadores.verificado ?? 0, 'Ojeadores verificados', `${d.ojeadores.sin_verificar ?? 0} pendientes de revisión`),
+      kpi(abiertas, 'Solicitudes abiertas', `${sol.cerrada ?? 0} cerradas`),
+      kpi(d.novedades.total, 'Novedades (7 días)', `${d.novedades.sin_leer} sin leer`),
+      kpi(d.actividad.errores, 'Errores del servidor (24 h)', `${d.actividad.acciones} acciones auditadas`),
+      kpi(d.en_vivo, 'Pestañas conectadas en vivo'),
+      kpi(`${d.real.jugados}/${d.real.partidos}`, 'Liga real: partidos con resultado', `${d.real.jugadores} jugadores activos`));
+    barras('bEstrellas', d.cantera.por_estrellas.map((n, i) => [`${i + 1} ${i ? 'estrellas' : 'estrella'}`, n]));
+    barras('bProcesos', Object.entries(ESTADO_PROC).map(([k, t]) => [t, d.procesos[k] ?? 0]));
+    tablaDe('tCantera', ['Juvenil (ficticio)', 'Equipo', 'Pos.', 'Edad', 'Estrellas', 'Media', 'Potencial', 'Evolución', `Temporada ${s.anio}`],
+      d.cantera.jugadores.slice(0, 25).map((j) => {
+        const medias = [...j.historial.map((h) => [h.anio, h.media]), [s.anio, j.media]];
+        const evol = el('span', '', 'evol'); evol.title = medias.map(([a, m]) => `${a}: ${m}`).join(' · ');
+        for (const [, m] of medias) { const b = el('i'); b.style.height = `${Math.max(4, (m - 35) * 0.55)}px`; evol.append(b); }
+        const est = el('span', '★'.repeat(j.estrellas), 'estrellas'); est.append(el('span', '☆'.repeat(5 - j.estrellas), 'vacias')); est.setAttribute('aria-label', `${j.estrellas} de 5 estrellas`);
+        const evolucion = el('span');
+        evolucion.append(evol, el('small', ` ${medias.map(([a, m]) => `${String(a).slice(2)}:${m}`).join(' → ')}`));
+        return [j.nombre, j.equipo, j.posicion, j.edad ?? '—', est, j.media ?? '—', j.potencial, evolucion,
+          `${j.temporada.pj} PJ · ${j.temporada.minutos}' · ${j.temporada.goles} G`];
+      }), 'Todavía no hay cantera: llega al crear una temporada.');
+    tablaDe('tTemporadas', ['Temporada', 'Campeón', 'Mejor joven promesa'],
+      d.temporadas.map((t) => [`${t.temporada} (${t.temporada + 2026})`, t.campeon ?? '—', t.promesa ?? `Vacante: ${t.motivo_vacante ?? 'sin datos'}`]), 'Ninguna temporada cerrada todavía.');
   }
 
   const datos = (form) => Object.fromEntries(new FormData(form));
@@ -81,6 +138,16 @@
     $('reiniciar').disabled = false;
     await cargar();
   };
+  $('carrera').addEventListener('click', async () => {
+    const n = Number($('nTemporadas').value), botones = [$('avanzar'), $('completa'), $('reiniciar'), $('carrera')];
+    if (!confirm(`¿Simular ${n} temporada(s) completas seguidas? Si la actual terminó se empieza la siguiente (un año después): la cantera ficticia crece y llegan juveniles nuevos. La liga real no cambia.`)) return;
+    botones.forEach((b) => { b.disabled = true; });
+    $('simAviso').textContent = `Simulando ${n} temporada(s)… los resultados se publican al confirmarse.`;
+    try { const r = await api('/api/admin/simulacion/carrera', { cantidad: n }); $('simAviso').textContent = `Confirmado: temporada ${r.temporada} (${r.anio}) terminada. El portal ya lo muestra.`; }
+    catch { $('simAviso').textContent = ''; }
+    botones.forEach((b) => { b.disabled = false; });
+    await cargar();
+  });
   $('avanzar').addEventListener('click', simular(false));
   $('completa').addEventListener('click', simular(true));
   $('prueba').addEventListener('click', async () => {

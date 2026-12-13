@@ -4,7 +4,7 @@ const db = require('./db');
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const LIGA = "e.liga_id = (SELECT id FROM ligas WHERE nombre = 'Liga Deportiva Barrial Pomasqui')";
 const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, j.revisar, j.origen, e.id AS equipo_id, e.nombre AS equipo, e.logo, g.goles
-  FROM jugadores j JOIN equipos e ON e.id = j.equipo_id LEFT JOIN goleadores g ON g.codigo = j.codigo_liga AND g.equipo_id = j.equipo_id WHERE ${LIGA}`;
+  FROM jugadores j JOIN equipos e ON e.id = j.equipo_id LEFT JOIN goleadores g ON g.codigo = j.codigo_liga AND g.equipo_id = j.equipo_id WHERE ${LIGA} AND j.origen <> 'simulado'`; // la cantera ficticia no es de la liga real
 
 // Partidos de la liga real (importados). El código de la liga solo sirve para enlazar con la nómina: nunca sale de aquí.
 const PARTIDO = `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, p.cancha, p.goles_local, p.goles_visita,
@@ -25,7 +25,7 @@ exports.totales = () => q(
    GROUP BY x.codigo, e.id, j.id`);
 
 exports.equipos = () => q(
-  `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado
+  `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado'
    WHERE ${LIGA} GROUP BY e.id ORDER BY e.nombre`);
 exports.equipo = async (id) => (await q(`SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado FROM equipos e WHERE ${LIGA} AND e.id = $1`, [id]))[0];
 exports.plantilla = (equipoId) => q(`${JUGADOR} AND e.id = $1 AND NOT j.archivado ORDER BY j.nombre`, [equipoId]);

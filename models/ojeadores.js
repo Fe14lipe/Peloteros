@@ -13,7 +13,7 @@ exports.guardarPreferencias = (usuarioId, { posiciones, edadMin, edadMax, zona }
   [usuarioId, posiciones, edadMin, edadMax, zona]);
 
 exports.equiposConJugadores = () => q(
-  `SELECT e.id, e.nombre FROM equipos e WHERE EXISTS (SELECT 1 FROM jugadores j WHERE j.equipo_id = e.id) ORDER BY e.nombre`);
+  `SELECT e.id, e.nombre FROM equipos e WHERE EXISTS (SELECT 1 FROM jugadores j WHERE j.equipo_id = e.id AND j.origen <> 'simulado') ORDER BY e.nombre`);
 
 const cols = (u) => `j.id, j.nombre, j.posicion, j.edad, j.ritmo, j.tiro, j.pase, j.origen, j.etiqueta_liga, j.revisar, e.id AS equipo_id, e.nombre AS equipo, e.sigla,
   EXISTS (SELECT 1 FROM seguimiento_jugadores s WHERE s.jugador_id = j.id AND s.usuario_id = ${u}) AS siguiendo`;
@@ -25,7 +25,7 @@ exports.buscar = async (usuarioId, { texto, equipoId, grupo, limite, desplazamie
   if (equipoId) { p.push(equipoId); cond.push(`j.equipo_id = $${p.length}`); }
   if (grupo) { p.push(grupo); cond.push(`j.posicion IN (SELECT unnest(CASE $${p.length}::text WHEN 'POR' THEN ARRAY['POR'] WHEN 'DEF' THEN ARRAY['DEF','DFC','LD','LI']
     WHEN 'MED' THEN ARRAY['MED','MCD','MC','MCO'] ELSE ARRAY['DEL','ED','EI','DC'] END))`); }
-  cond.push('NOT j.archivado');
+  cond.push("NOT j.archivado AND j.origen <> 'simulado'");
   const donde = `WHERE ${cond.join(' AND ')}`;
   const from = `FROM jugadores j JOIN equipos e ON e.id = j.equipo_id ${donde}`;
   const total = (await q(`SELECT count(*)::int AS n ${from}`, p))[0].n;
@@ -34,10 +34,10 @@ exports.buscar = async (usuarioId, { texto, equipoId, grupo, limite, desplazamie
 };
 
 exports.jugador = async (usuarioId, id) => (await q(
-  `SELECT ${cols('$1')} FROM jugadores j JOIN equipos e ON e.id = j.equipo_id WHERE j.id = $2`, [usuarioId, id]))[0];
+  `SELECT ${cols('$1')} FROM jugadores j JOIN equipos e ON e.id = j.equipo_id WHERE j.id = $2 AND j.origen <> 'simulado'`, [usuarioId, id]))[0];
 
 exports.seguir = (usuarioId, jugadorId) => q(
-  `INSERT INTO seguimiento_jugadores (usuario_id, jugador_id) SELECT $1, j.id FROM jugadores j WHERE j.id = $2 ON CONFLICT DO NOTHING RETURNING jugador_id`, [usuarioId, jugadorId]);
+  `INSERT INTO seguimiento_jugadores (usuario_id, jugador_id) SELECT $1, j.id FROM jugadores j WHERE j.id = $2 AND j.origen <> 'simulado' ON CONFLICT DO NOTHING RETURNING jugador_id`, [usuarioId, jugadorId]);
 
 exports.dejar = (usuarioId, jugadorId) => q('DELETE FROM seguimiento_jugadores WHERE usuario_id = $1 AND jugador_id = $2 RETURNING jugador_id', [usuarioId, jugadorId]);
 

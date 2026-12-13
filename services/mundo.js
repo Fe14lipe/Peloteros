@@ -72,4 +72,4 @@ function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = 
   };
 }
 
-module.exports = { crearMundo, crearMundoLiga };
+module.exports = { crearMundo, crearMundoLiga, NOMBRES, APELLIDOS };

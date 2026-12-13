@@ -135,7 +135,11 @@ exports.ficha = async (req, res) => {
   const [ctx, b, escenarios, real, cerradas, privado] = await Promise.all([contextoSim(), Panel.busqueda(u), Panel.escenarios(u),
     Panel.estadisticasReales(id), Sim.estadisticasCerradas(id), Panel.privado(u, id)]);
   const enSim = ctx.obs.get(id), ev = ctx.evals.get(id) ?? null;
-  const historial = [{ clase: 'real', titulo: `Equipo actual: ${j.equipo}`, detalle: 'Según la nómina importada de la liga. No se conocen equipos ni fechas anteriores.' }];
+  const k = j.origen === 'simulado' ? (await Sim.cantera()).find((x) => x.id === id) : null; // cantera FICTICIA (sin potencial)
+  const historial = k
+    ? [{ clase: 'simulado', titulo: `Cantera ficticia de ${j.equipo} desde ${Sim.anioDe(k.temporada_ingreso)} · ${'★'.repeat(k.estrellas)}`, detalle: 'Juvenil inventado por el simulador: no existe en la liga real.' },
+      ...k.historial.map((h) => ({ clase: 'simulado', titulo: `${h.anio} · ${h.edad} años · media ${h.media_inicio} → ${h.media}`, detalle: `${h.pj} partidos, ${h.minutos} min, ${h.goles} goles, ${h.asistencias} asistencias (simulado).` }))]
+    : [{ clase: 'real', titulo: `Equipo actual: ${j.equipo}`, detalle: 'Según la nómina importada de la liga. No se conocen equipos ni fechas anteriores.' }];
   if (real.fichas) historial.push({ clase: 'real', titulo: `Liga real · ${LIGA} (${real.etapas})`, desde: real.desde, hasta: real.hasta,
     detalle: `${real.fichas} fichas de partido con registro, ${real.goles} goles, ${real.amarillas} amarillas, ${real.rojas} rojas. La liga no publica minutos.` });
   for (const t of cerradas) historial.push({ clase: 'simulado', titulo: `Temporada simulada ${t.temporada} (cerrada, ${t.jornadas} jornadas)`,
@@ -151,7 +155,8 @@ exports.ficha = async (req, res) => {
   for (const s of privado.solicitudes) historial.push({ clase: 'proceso', titulo: `Solicitud de observación n.º ${s.id}: ${s.estado.replace(/_/g, ' ')}`, desde: s.creado_en });
   const esc = escenarios.find((x) => x.jugador_id === id) ?? null;
   res.json({
-    jugador: { id: j.id, nombre: j.nombre, posicion: j.posicion, grupo: grupoDe(j.posicion), edad: j.edad, equipo: j.equipo, equipo_id: j.equipo_id, logo: j.logo },
+    jugador: { id: j.id, nombre: j.nombre, posicion: j.posicion, grupo: grupoDe(j.posicion), edad: j.edad, equipo: j.equipo, equipo_id: j.equipo_id, logo: j.logo,
+      cantera: k ? { estrellas: k.estrellas, media: k.media, desde: Sim.anioDe(k.temporada_ingreso) } : null },
     sim: enSim ? {
       etiqueta: ctx.etiqueta, periodo: ctx.periodo, aviso: liga.etiquetaSimulado,
       estadisticas: ctx.e.jornada ? ctx.m.estadisticas[id] : null, disponibilidad: ctx.e.jornada ? ctx.disp.get(id) : null,

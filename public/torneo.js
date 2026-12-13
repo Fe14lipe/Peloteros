@@ -30,6 +30,9 @@
   const esTexto = (v) => /\p{L}{4,}/u.test(String(v).replace(/<[^>]*>/g, ''));
   const cifras = (lista) => `<div class="cifras">${lista.map(([v, t]) => `<div class="cifra"><b${esTexto(v) ? ' class="txt"' : ''}>${v}</b><span>${t}</span></div>`).join('')}</div>`;
   const N = 'num', O = 'num oculta-movil';
+  // Cantera FICTICIA del modo carrera: se marca siempre para no confundirla con jugadores reales
+  const estrellas = (n) => `<span class="estrellas" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<span class="vacias">${'☆'.repeat(5 - n)}</span></span>`;
+  const marcaCantera = (j) => (j.cantera ? ` <span class="cantera" title="Juvenil ficticio de la cantera simulada">Cantera ficticia ${estrellas(j.cantera.estrellas)}</span>` : '');
   const posiciones = (filas) => tabla([['#'], ['Equipo'], ['PJ', N], ['G', O], ['E', O], ['P', O], ['GF', O], ['GC', O], ['DG', N], ['Pts', N]],
     filas.map((t, i) => [i + 1, equipoLink(t.ruta, t.nombre, t.logo), t.pj, t.g, t.e, t.p, t.gf, t.gc, t.dg, `<strong>${t.pts}</strong>`]));
   const resumenPosiciones = (filas, ruta) => `${tabla([['#'], ['Equipo'], ['Pts', N]], filas.slice(0, 5).map((t, i) => [i + 1, equipoLink(t.ruta, t.nombre, t.logo), t.pts]))}<p class="pie-caja"><a href="#${ruta}">Ver tabla completa →</a></p>`;
@@ -177,16 +180,22 @@
         caja('', `<div class="tarjeta-equipo">${escudo(e.nombre, e.logo, 'g')}<span><strong>${esc(e.nombre)}</strong><small>${plantel.length} jugadores · plantilla de la liga</small></span></div>`)
         + (cruces?.partidos.length ? caja('Próximo partido', jornadas([cruces])) : '')
         + (t ? caja('Estadísticas del equipo', cifras([[`${i + 1}º`, 'Posición'], [t.pj, 'Jugados'], [t.g, 'Ganados'], [t.e, 'Empatados'], [t.p, 'Perdidos'], [t.gf, 'Goles a favor'], [t.gc, 'En contra'], [suma('amarillas'), 'Amarillas'], [suma('rojas'), 'Rojas']])) : '')
-        + caja('Plantilla <span class="nota">· estadísticas de la temporada simulada</span>', tabla([['Jugador'], ['Posición'], ['PJ', N], ['Goles', N], ['Asist.', O]], plantel.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>`, esc(j.posicion), j.pj, j.goles, j.asistencias]))) };
+        + caja('Plantilla <span class="nota">· estadísticas de la temporada simulada</span>', tabla([['Jugador'], ['Posición'], ['PJ', N], ['Goles', N], ['Asist.', O]], plantel.map((j) => [`<a href="#sim/jugador/${j.id}">${esc(j.nombre)}</a>${marcaCantera(j)}`, esc(j.posicion), j.pj, j.goles, j.asistencias]))) };
     },
     async jugador(id) {
       const d = await sim();
       const j = d.estadisticas.find((x) => x.id === id);
       if (!j) throw new Error('Ese jugador no forma parte de la temporada simulada');
-      return { titulo: j.nombre, padre: [`sim/equipo/${j.equipo_id}`, j.equipo], html:
+      const k = j.cantera && await api(`/api/publico/cantera/${id}`);
+      const cantera = k ? caja(`Cantera ficticia ${estrellas(k.estrellas)}`, `${cifras([[k.edad, 'Edad (ficticia)'], [k.media, 'Media actual'], [k.estrellas, 'Estrellas'], [k.temporada_ingreso + 2026, 'Llegó en']])}
+          ${k.historial.length ? `<h3 class="fecha-titulo">Evolución por temporada</h3>${tabla([['Año'], ['Edad', N], ['Media', N], ['PJ', N], ['Min.', O], ['Goles', N], ['Asist.', O]],
+            [...k.historial.map((h) => [h.anio, h.edad, `${h.media_inicio} → <strong>${h.media}</strong>`, h.pj, h.minutos, h.goles, h.asistencias]),
+              [`${k.actual.anio} <span class="nota">(en curso)</span>`, k.edad, `<strong>${k.media}</strong>`, k.actual.pj, k.actual.minutos, k.actual.goles, k.actual.asistencias]])}` : ''}
+          <p class="nota pie-caja">${esc(k.etiqueta)} La media sube con la edad, los minutos y la pretemporada, hasta un techo que no se publica.</p>`) : '';
+      return { titulo: j.nombre, padre: [`sim/equipo/${j.equipo_id}`, j.equipo], html: cantera +
         caja('', `<a class="tarjeta-equipo" href="#sim/equipo/${j.equipo_id}">${escudo(j.equipo, j.logo, 'g')}<span><strong>${esc(j.equipo)}</strong><small>Ver plantilla</small></span></a>`)
         + caja('Estadísticas de la temporada simulada', `${cifras([[esc(j.posicion), 'Posición'], [j.pj, 'Partidos'], [j.minutos, 'Minutos'], [j.goles, 'Goles'], [j.asistencias, 'Asistencias'], [j.amarillas, 'Amarillas'], [j.rojas, 'Rojas']])}
-          <p class="nota pie-caja">Actuaciones generadas por el simulador: no son estadísticas oficiales. Las de la liga están en <a href="#jugador/${j.id}">Liga real</a>.</p>`) };
+          <p class="nota pie-caja">Actuaciones generadas por el simulador: no son estadísticas oficiales. ${j.cantera ? 'Es un juvenil ficticio: no tiene datos en la liga real.' : `Las de la liga están en <a href="#jugador/${j.id}">Liga real</a>.`}</p>`) };
     },
     async posiciones() { const d = await sim(); return { titulo: 'Tabla de posiciones', html: caja('', posiciones(d.tabla)) }; },
     async goleadores() { const d = await sim(); return { titulo: 'Goleadores', html: caja('', lideres(d.goleadores, 'goles')) }; },

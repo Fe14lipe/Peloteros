@@ -87,3 +87,7 @@ a.con-escudo:hover { text-decoration: underline; }
   nav.secciones { scrollbar-width: none; }
   .tabla th, .tabla td { padding: 8px 5px; }
 }
+/* Cantera ficticia del modo carrera */
+.estrellas { color: var(--acento); letter-spacing: 1px; white-space: nowrap; }
+.estrellas .vacias { opacity: .35; }
+.cantera { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; color: var(--aviso); border: 1px dashed var(--aviso); border-radius: 99px; padding: 1px 8px; margin-left: 4px; }

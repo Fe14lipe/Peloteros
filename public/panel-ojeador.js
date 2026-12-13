@@ -75,7 +75,7 @@
     const j = d.jugador, s = d.sim, r = d.recomendacion, pv = d.privado;
     const ev = s?.evaluacion;
     $('ficha').innerHTML = `
-      <h2>${j.logo ? `<img src="${esc(j.logo)}" alt="" width="28" height="28" style="vertical-align:middle"> ` : ''}${esc(j.nombre)}</h2>
+      <h2>${j.logo ? `<img src="${esc(j.logo)}" alt="" width="28" height="28" style="vertical-align:middle"> ` : ''}${esc(j.nombre)}${j.cantera ? ` <span class="t" title="Juvenil inventado por el simulador">Cantera ficticia ${'★'.repeat(j.cantera.estrellas)}${'☆'.repeat(5 - j.cantera.estrellas)} · media ${j.cantera.media}</span>` : ''}</h2>
       <p>${esc(j.equipo)} · ${esc(POS[j.posicion] || j.posicion)} · ${j.edad != null ? `${j.edad} años` : sin('Edad desconocida')}
         ${pv.proceso ? ` · <span class="t">${ESTADO[pv.proceso.estado]}</span>` : ''}</p>
       <div class="dos">
