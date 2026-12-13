@@ -172,6 +172,10 @@
         { nombre: 'nombre', etiqueta: 'Nombre', valor: j?.nombre, requerido: true, max: 80 },
         { nombre: 'posicion', etiqueta: 'Posición', valor: GRUPO[j?.posicion] ?? j?.posicion ?? 'MED', opciones: Object.entries(POS) },
         { nombre: 'equipo_id', etiqueta: j ? 'Equipo (cámbialo para transferirlo)' : 'Equipo', valor: j?.equipo_id ?? e.id, opciones: opcionesEquipo },
+        { tipo: 'nota', html: 'Edad (opcional). Déjala vacía si no se conoce: el jugador aparecerá con «Edad desconocida».' },
+        { nombre: 'fecha_nacimiento', etiqueta: 'Fecha de nacimiento (edad exacta)', tipo: 'date', valor: j?.fecha_nacimiento },
+        { nombre: 'edad', etiqueta: 'O edad conocida (estimada)', tipo: 'number', valor: j?.edad },
+        { nombre: 'edad_fecha_ref', etiqueta: 'Fecha en que tenía esa edad', tipo: 'date', valor: j?.edad_fecha_ref },
       ], async (d) => {
         if (j && String(j.equipo_id) !== d.equipo_id && !confirm(`¿Pasar a ${j.nombre} a otro equipo?\n\nSus partidos de la liga real quedan con su equipo anterior: su perfil dejará de sumarlos. Las temporadas simuladas ya creadas no cambian.`)) throw new Error('Cambio de equipo cancelado');
         await api(j ? `/api/admin/datos/jugadores/${j.id}` : '/api/admin/datos/jugadores', d, j ? 'PUT' : 'POST');

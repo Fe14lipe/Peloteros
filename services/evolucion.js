@@ -5,7 +5,7 @@
 //   · fatiga (0–100)                      → sube con los minutos y baja con el descanso
 //   · lesiones                            → indisponibilidad por jornadas (ver simulador)
 // El potencial latente solo condiciona el MARGEN de desarrollo interno; ninguna alerta ni informe lo lee.
-const { edadEn } = require('./edad');
+const { edadJugador } = require('./edad');
 const { media } = require('./atributos');
 
 const CONFIG = {
@@ -62,6 +62,6 @@ function actualizarForma(forma, parte, c = CONFIG.forma) {
 // (un solo parámetro a propósito: se usa con .map(), que pasaría el índice como segundo argumento)
 const efectiva = (j) => media(j.posicion, j.interno.atributos) + (j.interno.forma - 50) * CONFIG.efecto.pesoForma - j.interno.fatiga * CONFIG.efecto.pesoFatiga;
 
-const edadDe = (j, fecha) => (j.nacimiento ? edadEn(j.nacimiento, fecha) : null);
+const edadDe = (j, fecha) => edadJugador(j, fecha)?.valor ?? null;
 
 module.exports = { CONFIG, tasaEdad, desarrollo, aplicarDesarrollo, actualizarFatiga, actualizarForma, efectiva, edadDe };

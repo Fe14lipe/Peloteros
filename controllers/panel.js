@@ -7,6 +7,7 @@ const Ojeador = require('../models/ojeadores');
 const Solicitud = require('../models/solicitudes');
 const Auditoria = require('../models/auditoria');
 const talento = require('../services/talento');
+const { edadJugador } = require('../services/edad');
 const { datosObservables, resumen } = require('../services/simulador');
 const { recomendar, CONFIG: REC } = require('../services/recomendacion');
 const economia = require('../services/economia');
@@ -32,7 +33,8 @@ async function contextoSim() {
   const evals = e.jornada > 0 ? new Map(talento.evaluar([...obs.values()], { fecha: m.historial.at(-1).fecha }).map((x) => [x.id, x])) : new Map();
   const disp = new Map(m.jugadores.map((j) => [j.id, { lesion: j.interno.lesion, sancion: j.interno.sancion }]));
   const equipos = new Map(m.equipos.map((x) => [x.id, x.nombre]));
-  return { e, m, obs, evals, disp, equipos, etiqueta: `Temporada simulada ${e.temporada}`, periodo: e.jornada ? `jornadas 1 a ${e.jornada} de ${m.calendario.length}` : 'sin jornadas jugadas' };
+  const fecha = m.calendario[Math.max(0, e.jornada - 1)]?.fecha ?? m.fechaInicio; // fecha simulada actual
+  return { e, m, obs, evals, disp, equipos, fecha, etiqueta: `Temporada simulada ${e.temporada}`, periodo: e.jornada ? `jornadas 1 a ${e.jornada} de ${m.calendario.length}` : 'sin jornadas jugadas' };
 }
 
 const grupoDe = (pos) => talento.CONFIG.grupos[pos] ?? pos;
@@ -136,17 +138,24 @@ exports.ficha = async (req, res) => {
     Panel.estadisticasReales(id), Sim.estadisticasCerradas(id), Panel.privado(u, id)]);
   const enSim = ctx.obs.get(id), ev = ctx.evals.get(id) ?? null;
   const k = j.origen === 'simulado' ? (await Sim.cantera()).find((x) => x.id === id) : null; // cantera FICTICIA (sin potencial)
+  // Edad según la fecha: la cantera ficticia vive en el calendario simulado; un jugador real, en el de hoy.
+  // Datos de edad: los actuales del jugador (nunca se modifican para simular el paso del tiempo).
+  const datosEdad = k ? ctx.m.jugadores.find((x) => x.id === id) ?? { nacimiento: null }
+    : { nacimiento: j.fecha_nacimiento, edad_ref: j.edad != null && j.edad_fecha_ref ? { edad: j.edad, fecha: j.edad_fecha_ref } : null };
+  const edadA = (fecha) => { const x = edadJugador(datosEdad, fecha); return x && { valor: x.valor, estimada: x.estimada, fecha }; };
+  const edadHoy = edadA(k ? ctx.fecha : new Date().toISOString().slice(0, 10));
+  const edadTxt = (x) => (x ? `${x.estimada ? '≈' : ''}${x.valor} años${x.estimada ? ' (estimada)' : ''}` : 'edad desconocida');
   const historial = k
     ? [{ clase: 'simulado', titulo: `Cantera ficticia de ${j.equipo} desde ${Sim.anioDe(k.temporada_ingreso)} · ${'★'.repeat(k.estrellas)}`, detalle: 'Juvenil inventado por el simulador: no existe en la liga real.' },
       ...k.historial.map((h) => ({ clase: 'simulado', titulo: `${h.anio} · ${h.edad} años · media ${h.media_inicio} → ${h.media}`, detalle: `${h.pj} partidos, ${h.minutos} min, ${h.goles} goles, ${h.asistencias} asistencias (simulado).` }))]
     : [{ clase: 'real', titulo: `Equipo actual: ${j.equipo}`, detalle: 'Según la nómina importada de la liga. No se conocen equipos ni fechas anteriores.' }];
   if (real.fichas) historial.push({ clase: 'real', titulo: `Liga real · ${LIGA} (${real.etapas})`, desde: real.desde, hasta: real.hasta,
     detalle: `${real.fichas} fichas de partido con registro, ${real.goles} goles, ${real.amarillas} amarillas, ${real.rojas} rojas. La liga no publica minutos.` });
-  for (const t of cerradas) historial.push({ clase: 'simulado', titulo: `Temporada simulada ${t.temporada} (cerrada, ${t.jornadas} jornadas)`,
+  for (const t of cerradas) historial.push({ clase: 'simulado', titulo: `Temporada simulada ${t.temporada} (cerrada, ${t.jornadas} jornadas) · ${edadTxt(t.fin && edadA(t.fin))}${t.fin ? ` al ${t.fin}` : ''}`,
     detalle: `${t.s.pj} partidos, ${t.s.minutos} min, ${t.s.goles} goles, ${t.s.asistencias} asistencias, ${t.s.amarillas} amarillas, ${t.s.rojas} rojas, ${t.s.lesiones} lesiones simuladas.` });
   if (enSim && ctx.e.jornada) {
     const s = ctx.m.estadisticas[id], d = ctx.disp.get(id);
-    historial.push({ clase: 'simulado', titulo: `${ctx.etiqueta} (en curso, ${ctx.periodo})`,
+    historial.push({ clase: 'simulado', titulo: `${ctx.etiqueta} (en curso, ${ctx.periodo}) · ${edadTxt(edadA(ctx.fecha))} al ${ctx.fecha}`,
       detalle: `${s.pj} partidos, ${s.minutos} min, ${s.goles} goles, ${s.asistencias} asistencias, ${s.amarillas} amarillas, ${s.rojas} rojas.`
         + `${d.lesion ? ` Lesionado (simulado): ${d.lesion} jornada(s) de baja.` : ''}${d.sancion ? ` Suspendido (simulado): ${d.sancion} partido(s).` : ''}` });
   }
@@ -155,10 +164,11 @@ exports.ficha = async (req, res) => {
   for (const s of privado.solicitudes) historial.push({ clase: 'proceso', titulo: `Solicitud de observación n.º ${s.id}: ${s.estado.replace(/_/g, ' ')}`, desde: s.creado_en });
   const esc = escenarios.find((x) => x.jugador_id === id) ?? null;
   res.json({
-    jugador: { id: j.id, nombre: j.nombre, posicion: j.posicion, grupo: grupoDe(j.posicion), edad: j.edad, equipo: j.equipo, equipo_id: j.equipo_id, logo: j.logo,
+    jugador: { id: j.id, nombre: j.nombre, posicion: j.posicion, grupo: grupoDe(j.posicion), edad: edadHoy?.valor ?? null, edad_estimada: edadHoy?.estimada ?? false, edad_fecha: edadHoy?.fecha ?? null,
+      edad_ficticia: Boolean(k), equipo: j.equipo, equipo_id: j.equipo_id, logo: j.logo,
       cantera: k ? { estrellas: k.estrellas, media: k.media, desde: Sim.anioDe(k.temporada_ingreso) } : null },
     sim: enSim ? {
-      etiqueta: ctx.etiqueta, periodo: ctx.periodo, aviso: liga.etiquetaSimulado,
+      etiqueta: ctx.etiqueta, periodo: ctx.periodo, aviso: liga.etiquetaSimulado, fecha: ctx.fecha, edad: edadA(ctx.fecha),
       estadisticas: ctx.e.jornada ? ctx.m.estadisticas[id] : null, disponibilidad: ctx.e.jornada ? ctx.disp.get(id) : null,
       evaluacion: ev && { estado: ev.estado, motivo_estado: ev.motivo_estado, rendimiento: ev.rendimiento, indice: ev.indice, potencial: ev.potencial,
         confianza: ev.confianza, componentes: ev.componentes, limitaciones: ev.limitaciones, modelo: ev.modelo },
@@ -230,15 +240,18 @@ exports.comparar = async (req, res) => {
   const [ctx, real, escenarios] = await Promise.all([contextoSim(), Panel.estadisticasReales(id), Panel.escenarios(u)]);
   const s = ctx.e.jornada ? ctx.m.estadisticas[id] : null, ev = ctx.evals.get(id), d = ctx.obs.get(id), disp = ctx.disp.get(id);
   const columnas = [];
+  // Edad en la fecha de cada periodo: la simulada al día de la temporada; la real, hoy. Sin datos: null ("Desconocida").
+  const datosReal = { nacimiento: j.fecha_nacimiento, edad_ref: j.edad != null && j.edad_fecha_ref ? { edad: j.edad, fecha: j.edad_fecha_ref } : null };
+  const edadSim = edadJugador(ctx.m.jugadores.find((x) => x.id === id), ctx.fecha)?.valor ?? null;
   if (s) columnas.push({ tipo: 'candidato', nombre: j.nombre, etiqueta: `Candidato · ${ctx.etiqueta}`, fuente: 'Simulación con la plantilla real (actuaciones generadas)',
-    edad: j.edad, posicion: j.posicion, funcion: null, competicion: `${LIGA} (simulada)`, temporada: ctx.etiqueta, periodo: ctx.periodo,
+    edad: edadSim, posicion: j.posicion, funcion: null, competicion: `${LIGA} (simulada)`, temporada: ctx.etiqueta, periodo: ctx.periodo,
     partidos: s.pj, minutos: s.minutos, titularidades: s.titularidades, goles: s.goles, asistencias: s.asistencias,
     goles90: por90(s.goles, s.minutos), asist90: por90(s.asistencias, s.minutos),
     regularidad: d.minutos_equipo ? Math.round((100 * s.minutos) / d.minutos_equipo) : null,
     disponibilidad: disp.lesion ? `Lesionado (${disp.lesion} jornada/s)` : disp.sancion ? `Suspendido (${disp.sancion} partido/s)` : 'Disponible',
     evaluacion: ev?.rendimiento ?? null, confianza: ev?.confianza?.nivel ?? null });
   if (real.fichas) columnas.push({ tipo: 'candidato', nombre: j.nombre, etiqueta: 'Candidato · liga real', fuente: 'Fichas de partido importadas de la liga',
-    edad: j.edad, posicion: j.posicion, competicion: LIGA, temporada: 'Liga real', periodo: real.etapas,
+    edad: j.origen === 'simulado' ? null : edadJugador(datosReal, new Date().toISOString().slice(0, 10))?.valor ?? null, posicion: j.posicion, competicion: LIGA, temporada: 'Liga real', periodo: real.etapas,
     partidos: null, nota_partidos: `${real.fichas} fichas con registro (no confirma que jugara ni cuántos minutos)`, minutos: null, titularidades: null,
     goles: real.goles, asistencias: null, goles90: null, asist90: null, regularidad: null, disponibilidad: null, evaluacion: null, confianza: null });
   for (const r of refs) columnas.push({ tipo: 'plantilla', id: r.id, nombre: r.nombre, etiqueta: r.ficticio ? 'Referente FICTICIO de desarrollo' : `Plantilla de ${club.nombre}`,

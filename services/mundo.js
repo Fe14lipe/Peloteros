@@ -49,7 +49,8 @@ function crearMundo({ semilla = 'demo', equipos = 8, fechaInicio = '2026-09-05',
 // Temporada SIMULADA con los equipos y plantillas reales: cada entidad conserva el id de origen (equipos.id, jugadores.id)
 // y el mundo guarda una INSTANTÁNEA de nombre, posición y equipo, así que cambios posteriores no alteran esta temporada.
 // Solo los atributos internos son sintéticos (parámetros del escenario, generados por semilla): no evalúan a nadie de verdad.
-// Sin edad conocida no hay fecha de nacimiento, ni desarrollo, ni potencial latente por encima de su nivel.
+// Sin edad conocida no hay edad, ni desarrollo, ni potencial latente por encima de su nivel. Con edad real tampoco hay
+// potencial latente: cumplir años no sube sus atributos.
 function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = '2027-01-10', idaVuelta = true, diasEntreJornadas = 7 }) {
   if (!Array.isArray(equipos) || equipos.length < 2) throw new Error('Se necesitan al menos 2 equipos');
   const rng = crearRng(`${semilla}|liga`);
@@ -60,7 +61,9 @@ function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = 
     const base = nivel.get(j.equipo_id) + r.normal() * 6;
     const pesos = PESOS_MEDIA[j.posicion];
     const atributos = Object.fromEntries(atributosDe(j.posicion).map((k) => [k, Math.round(acotar(base + (pesos[k] - 1 / 6) * 70 + r.normal() * 6, 20, 95))]));
-    return { id: j.id, origen_id: j.id, nombre: j.nombre, posicion: j.posicion, equipo_id: j.equipo_id, origen_equipo_id: j.equipo_id, nacimiento: null,
+    return { id: j.id, origen_id: j.id, nombre: j.nombre, posicion: j.posicion, equipo_id: j.equipo_id, origen_equipo_id: j.equipo_id,
+      // Edad solo si la liga o la administración la registró: fecha de nacimiento (exacta) o edad en una fecha (estimada)
+      nacimiento: j.fecha_nacimiento ?? null, edad_ref: j.edad != null && j.edad_fecha_ref ? { edad: j.edad, fecha: j.edad_fecha_ref } : null,
       interno: { atributos, latente: media(j.posicion, atributos), forma: 50, fatiga: 0, lesion: 0, sancion: 0, amarillas_acum: 0, sintetico: true } };
   });
   return {

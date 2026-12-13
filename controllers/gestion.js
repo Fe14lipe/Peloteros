@@ -165,12 +165,24 @@ exports.parametros = async (req, res) => {
 
 // --- Datos oficiales: equipos y plantillas de Máxima. Cada cambio queda en la auditoría con el antes y el después. ---
 const Datos = require('../models/datos');
+const { edadEn } = require('../services/edad');
 const POSICIONES = ['POR', 'DEF', 'MED', 'DEL', 'DFC', 'LD', 'LI', 'MCD', 'MC', 'MCO', 'ED', 'EI', 'DC']; // las mismas que admite la base
 function validarJugador(b) {
   const d = { nombre: texto(b.nombre, 81), posicion: b.posicion, equipoId: idValido(b.equipo_id) };
   if (d.nombre.length < 3 || d.nombre.length > 80) return { error: 'El nombre debe tener entre 3 y 80 caracteres' };
   if (!POSICIONES.includes(d.posicion)) return { error: 'Posición inválida' };
   if (!d.equipoId) return { error: 'Selecciona un equipo' };
+  // Edad opcional: fecha de nacimiento (exacta) o la edad que tenía en una fecha (estimada). Nunca se rellena sola.
+  const hoy = new Date().toISOString().slice(0, 10), fecha = (v) => (v ? String(v) : null);
+  d.fechaNacimiento = fecha(b.fecha_nacimiento); d.edadFechaRef = fecha(b.edad_fecha_ref);
+  d.edad = b.edad === '' || b.edad == null ? null : Number(b.edad);
+  try {
+    if (d.fechaNacimiento) { const e = edadEn(d.fechaNacimiento, hoy); if (e < 10 || e > 60) return { error: 'La fecha de nacimiento da una edad fuera de 10 a 60 años' }; }
+    if ((d.edad == null) !== (d.edadFechaRef == null)) return { error: 'Indica la edad y la fecha en que tenía esa edad, o deja ambas vacías' };
+    if (d.edad != null && (!Number.isInteger(d.edad) || d.edad < 14 || d.edad > 60)) return { error: 'La edad debe estar entre 14 y 60' };
+    if (d.edadFechaRef) edadEn(d.edadFechaRef, d.edadFechaRef);
+    if (d.edadFechaRef > hoy) return { error: 'La fecha de referencia de la edad no puede ser futura' };
+  } catch { return { error: 'Fecha inválida (usa AAAA-MM-DD, no futura)' }; }
   return { d };
 }
 async function equipoDeMaxima(res, id) {

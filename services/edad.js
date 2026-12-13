@@ -16,4 +16,16 @@ function edadEn(nacimiento, fecha) {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 
-module.exports = { edadEn };
+// Edad de un jugador en `fecha` (la del partido, la evaluación o la temporada consultada). Nunca inventa datos:
+// - con fecha de nacimiento (`nacimiento`): edad exacta;
+// - si solo se conoce la edad que tenía en una fecha (`edad_ref`: { edad, fecha }): ESTIMADA, sumando un año en cada
+//   aniversario de esa fecha; como no se sabe el cumpleaños, puede diferir en un año de la real;
+// - sin ninguna de las dos: null ("Edad desconocida").
+function edadJugador(j, fecha) {
+  if (j?.nacimiento) return { valor: edadEn(j.nacimiento, fecha), estimada: false };
+  const r = j?.edad_ref;
+  if (r?.edad == null || !r.fecha) return null;
+  return { valor: fecha >= r.fecha ? r.edad + edadEn(r.fecha, fecha) : r.edad - edadEn(fecha, r.fecha), estimada: true };
+}
+
+module.exports = { edadEn, edadJugador };

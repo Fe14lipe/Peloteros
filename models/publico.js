@@ -3,7 +3,7 @@ const db = require('./db');
 
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const LIGA = "e.liga_id = (SELECT id FROM ligas WHERE nombre = 'Liga Deportiva Barrial Pomasqui')";
-const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, j.revisar, j.origen, e.id AS equipo_id, e.nombre AS equipo, e.logo, g.goles
+const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, to_char(j.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, to_char(j.edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref, j.revisar, j.origen, e.id AS equipo_id, e.nombre AS equipo, e.logo, g.goles
   FROM jugadores j JOIN equipos e ON e.id = j.equipo_id LEFT JOIN goleadores g ON g.codigo = j.codigo_liga AND g.equipo_id = j.equipo_id WHERE ${LIGA} AND j.origen <> 'simulado'`; // la cantera ficticia no es de la liga real
 
 // Partidos de la liga real (importados). El código de la liga solo sirve para enlazar con la nómina: nunca sale de aquí.

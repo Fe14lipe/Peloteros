@@ -55,7 +55,8 @@ const equiposMaxima = async (c = db) => (await c.query(
 async function mundoNuevo(semilla, temporada, c = db, formato = formatoPorDefecto(temporada)) {
   const equipos = (await equiposMaxima(c)).filter((e) => !formato.equipos || formato.equipos.includes(e.id));
   const { rows: jugadores } = await c.query(
-    `SELECT j.id, j.nombre, j.posicion, j.equipo_id, to_char(k.nacimiento, 'YYYY-MM-DD') AS nacimiento, k.atributos, k.potencial, k.estrellas, k.temporada_ingreso
+    `SELECT j.id, j.nombre, j.posicion, j.equipo_id, to_char(k.nacimiento, 'YYYY-MM-DD') AS nacimiento, to_char(j.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
+            CASE WHEN k.jugador_id IS NULL THEN j.edad END AS edad, to_char(j.edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref, k.atributos, k.potencial, k.estrellas, k.temporada_ingreso
      FROM jugadores j LEFT JOIN sim_cantera k ON k.jugador_id = j.id WHERE j.equipo_id = ANY($1) AND NOT j.archivado ORDER BY j.id`, [equipos.map((e) => e.id)]);
   const m = crearMundoLiga({ equipos, jugadores, semilla, fechaInicio: formato.fechaInicio, idaVuelta: formato.idaVuelta, diasEntreJornadas: formato.diasEntreJornadas });
   const cantera = new Map(jugadores.filter((j) => j.potencial != null).map((j) => [j.id, j]));
@@ -283,12 +284,13 @@ exports.temporada = async (temporada) => {
 exports.cantera = async (conPotencial = false) => {
   const e = await exports.cargar();
   const { rows } = await db.query(
-    `SELECT k.jugador_id AS id, j.nombre, j.posicion, j.edad, j.equipo_id, e.nombre AS equipo, e.logo, k.estrellas, k.potencial, k.temporada_ingreso, k.historial
+    `SELECT k.jugador_id AS id, j.nombre, j.posicion, to_char(k.nacimiento, 'YYYY-MM-DD') AS nacimiento, j.equipo_id, e.nombre AS equipo, e.logo, k.estrellas, k.potencial, k.temporada_ingreso, k.historial
      FROM sim_cantera k JOIN jugadores j ON j.id = k.jugador_id JOIN equipos e ON e.id = j.equipo_id WHERE k.escenario_id = $1 AND NOT j.archivado`, [e.id]);
   const vivo = new Map(e.mundo.jugadores.map((j) => [j.id, j]));
+  const hoySim = e.mundo.calendario[Math.max(0, e.jornada - 1)]?.fecha ?? e.mundo.fechaInicio; // edad (ficticia) en la fecha simulada actual
   return rows.map((r) => {
     const j = vivo.get(r.id), s = e.mundo.estadisticas[r.id];
-    return { ...r, potencial: conPotencial ? r.potencial : undefined, media: j ? Math.round(media(j.posicion, j.interno.atributos)) : null,
+    return { ...r, edad: edadEn(r.nacimiento, hoySim), fecha_edad: hoySim, potencial: conPotencial ? r.potencial : undefined, media: j ? Math.round(media(j.posicion, j.interno.atributos)) : null,
       temporada: { temporada: e.temporada, anio: anioDe(e.temporada), pj: s?.pj ?? 0, minutos: s?.minutos ?? 0, goles: s?.goles ?? 0, asistencias: s?.asistencias ?? 0 } };
   }).sort((a, b) => (b.media ?? 0) - (a.media ?? 0) || b.estrellas - a.estrellas);
 };
@@ -297,7 +299,7 @@ exports.temporadas = async () => (await db.query(
   `SELECT t.id, t.temporada, t.jornadas, t.campeon, t.promesa_id, t.promesa, t.promesa_detalle, t.criterio, t.motivo_vacante, t.cerrada_en
    FROM sim_temporadas t JOIN sim_escenarios e ON e.id = t.escenario_id AND NOT e.archivado ORDER BY t.temporada DESC`)).rows;
 exports.estadisticasCerradas = async (jugadorId) => (await db.query(
-  `SELECT t.temporada, t.jornadas, t.estadisticas -> $1::text AS s FROM sim_temporadas t JOIN sim_escenarios e ON e.id = t.escenario_id AND NOT e.archivado
+  `SELECT t.temporada, t.jornadas, t.estadisticas -> $1::text AS s, t.mundo -> 'calendario' -> -1 ->> 'fecha' AS fin FROM sim_temporadas t JOIN sim_escenarios e ON e.id = t.escenario_id AND NOT e.archivado
    WHERE t.estadisticas ? $1::text ORDER BY t.temporada`, [jugadorId])).rows;
 
 exports.seguidos = async (usuarioId, escenarioId) => new Set((await db.query(

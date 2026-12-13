@@ -1,7 +1,7 @@
 // MOTOR DE EVALUACIÓN DE TALENTO (puro: sin base de datos, para poder probarlo).
 // No es inteligencia artificial entrenada ni una predicción validada: es una fórmula explícita y versionada.
 // Documentación: docs/ALGORITMO.md
-const { edadEn } = require('./edad');
+const { edadJugador } = require('./edad');
 const { PESOS: PESOS_ATRIBUTOS } = require('../controllers/promesa'); // [ritmo, tiro, pase] por posición, suman 10
 
 // Parámetros VERSIONADOS: cualquier cambio sube la versión y se guarda con cada evaluación.
@@ -37,7 +37,7 @@ const por90 = (x, min) => (min > 0 ? (x * 90) / min : null);
 function evaluar(jugadores, { fecha, config = CONFIG } = {}) {
   if (!fecha) throw new Error('Falta la fecha de evaluación');
   const C = config;
-  const base = jugadores.map((j) => ({ j, grupo: C.grupos[j.posicion], edad: j.nacimiento ? edadEn(j.nacimiento, fecha) : null }));
+  const base = jugadores.map((j) => ({ j, grupo: C.grupos[j.posicion], edad: edadJugador(j, fecha) }));
 
   // 1. Medias por grupo (ponderadas por minutos) para ajustar muestras pequeñas
   const medias = {};
@@ -81,9 +81,10 @@ function evaluar(jugadores, { fecha, config = CONFIG } = {}) {
   return filas.map((f) => resultado(f, estad, C, fecha));
 }
 
-function resultado({ j, grupo, edad, ajuste, prod }, estad, C, fecha) {
+function resultado({ j, grupo, edad: e, ajuste, prod }, estad, C, fecha) {
+  const edad = e?.valor ?? null;
   const out = {
-    id: j.id, nombre: j.nombre, posicion: j.posicion, grupo, edad, minutos: j.minutos ?? 0, fecha_evaluacion: fecha,
+    id: j.id, nombre: j.nombre, posicion: j.posicion, grupo, edad, edad_estimada: e?.estimada ?? false, minutos: j.minutos ?? 0, fecha_evaluacion: fecha,
     modelo: C.version, estado: null, motivo_estado: null, rendimiento: null, indice: null, potencial: null, confianza: null,
     componentes: [], faltantes: [], ajuste_muestra: ajuste, normalizacion: null, bono_juventud: null, comparacion: null, destaca_por: null, limitaciones: [],
   };
@@ -151,6 +152,9 @@ function resultado({ j, grupo, edad, ajuste, prod }, estad, C, fecha) {
   // Índice de promesa y potencial: solo hasta la edad máxima
   if (edad == null) {
     out.limitaciones.push('Edad desconocida: se muestra el rendimiento actual, sin índice de promesa ni potencial');
+  } else if (e.estimada && edad === C.edadMax) {
+    // ponytail: con edad estimada en el límite podría tener ya un año más; se excluye para no clasificarlo de más
+    out.limitaciones.push(`Edad estimada (${edad}) en el límite de ${C.edadMax} años y sin fecha de nacimiento: sin índice de promesa`);
   } else if (edad <= C.edadMax) {
     const bono = C.bonoJuventudMax * acotar((C.edadMax - edad) / (C.edadMax - C.edadBonoMin), 0, 1);
     out.bono_juventud = r1(bono);

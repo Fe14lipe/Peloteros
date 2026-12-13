@@ -223,6 +223,14 @@ npm start
   evaluaciones, alertas y novedades), y guarda cada temporada al cerrarse, con su instantánea completa (calendario, partidos con eventos,
   plantillas y estadísticas). El avance se consulta en `GET /api/admin/simulacion/progreso`. Mientras corre, los demás avances responden 409.
   Si algo falla, lo confirmado se conserva y la temporada en curso no se marca como terminada.
+- **Edad según la fecha simulada** (migración `016`). La edad se calcula en la fecha de cada partido, evaluación o temporada consultada:
+  - con **fecha de nacimiento**, es exacta: cuenta si el cumpleaños ya pasó, y quien nace el 29 de febrero cumple el 1 de marzo en años no bisiestos;
+  - con solo una **edad conocida en una fecha**, se muestra como **estimada** (≈): suma un año en cada aniversario de esa fecha, sin inventar un cumpleaños;
+  - sin ninguno de los dos datos: «Edad desconocida». Los jugadores importados no tienen edad hasta que la administración la registra en *Jugadores → Editar*.
+  - El paso del tiempo no modifica esos datos ni sube los atributos: un jugador real no gana media por cumplir años.
+  - Joven promesa: hasta 21 años en la fecha de la evaluación. Una edad desconocida nunca cuenta, y una estimada que llega justo a 21 tampoco, porque podría tener uno más.
+    Las evaluaciones de temporadas anteriores se conservan.
+  - Los datos nuevos de edad se toman al crear la siguiente temporada: la temporada en curso conserva su instantánea.
 
 ## API REST
 

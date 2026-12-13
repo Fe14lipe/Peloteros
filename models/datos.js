@@ -3,7 +3,9 @@ const db = require('./db');
 
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const LIGA = "liga_id = (SELECT id FROM ligas WHERE nombre = 'Liga Deportiva Barrial Pomasqui')";
-const JUGADOR = 'SELECT id, nombre, posicion, equipo_id, origen, archivado FROM jugadores';
+const JUGADOR = `SELECT id, nombre, posicion, equipo_id, origen, archivado, to_char(fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, edad,
+  to_char(edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref FROM jugadores`;
+const DEVUELVE = "RETURNING id, nombre, posicion, equipo_id, origen, archivado, to_char(fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, edad, to_char(edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref";
 
 exports.equipos = () => q(
   `SELECT e.id, e.nombre, e.sigla, e.logo, e.archivado, count(j.id) FILTER (WHERE NOT j.archivado)::int AS activos, count(j.id) FILTER (WHERE j.archivado)::int AS archivados
@@ -14,12 +16,12 @@ exports.guardarEquipo = async (id, { nombre, sigla }) => (await q(
 
 exports.plantilla = (equipoId) => q(`${JUGADOR} WHERE equipo_id = $1 AND origen <> 'simulado' ORDER BY archivado, nombre`, [equipoId]);
 exports.jugador = async (id) => (await q(`${JUGADOR} WHERE id = $1 AND origen <> 'simulado'`, [id]))[0];
-exports.crearJugador = async ({ nombre, posicion, equipoId }) => (await q(
-  `INSERT INTO jugadores (nombre, posicion, equipo_id, origen) VALUES ($1, $2, $3, 'manual') RETURNING id, nombre, posicion, equipo_id, origen, archivado`,
-  [nombre, posicion, equipoId]))[0];
-exports.guardarJugador = async (id, { nombre, posicion, equipoId }) => (await q(
-  `UPDATE jugadores SET nombre = $2, posicion = $3, equipo_id = $4 WHERE id = $1 AND origen <> 'simulado' RETURNING id, nombre, posicion, equipo_id, origen, archivado`,
-  [id, nombre, posicion, equipoId]))[0];
+exports.crearJugador = async ({ nombre, posicion, equipoId, fechaNacimiento, edad, edadFechaRef }) => (await q(
+  `INSERT INTO jugadores (nombre, posicion, equipo_id, origen, fecha_nacimiento, edad, edad_fecha_ref) VALUES ($1, $2, $3, 'manual', $4, $5, $6) ${DEVUELVE}`,
+  [nombre, posicion, equipoId, fechaNacimiento, edad, edadFechaRef]))[0];
+exports.guardarJugador = async (id, { nombre, posicion, equipoId, fechaNacimiento, edad, edadFechaRef }) => (await q(
+  `UPDATE jugadores SET nombre = $2, posicion = $3, equipo_id = $4, fecha_nacimiento = $5, edad = $6, edad_fecha_ref = $7 WHERE id = $1 AND origen <> 'simulado' ${DEVUELVE}`,
+  [id, nombre, posicion, equipoId, fechaNacimiento, edad, edadFechaRef]))[0];
 exports.archivar = async (id, archivado) => (await q(
   "UPDATE jugadores SET archivado = $2 WHERE id = $1 AND origen <> 'simulado' RETURNING id, nombre, archivado", [id, archivado]))[0];
 

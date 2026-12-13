@@ -63,7 +63,8 @@ exports.comparaciones = (u) => q(
 
 // --- Historial: lo que se sabe de la liga real (fichas importadas; sin minutos) ---
 exports.jugadorReal = (id) => uno(
-  `SELECT j.id, j.nombre, j.posicion, j.edad, j.origen, e.id AS equipo_id, e.nombre AS equipo, e.logo
+  `SELECT j.id, j.nombre, j.posicion, j.edad, j.origen, e.id AS equipo_id, e.nombre AS equipo, e.logo,
+          to_char(j.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, to_char(j.edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref
    FROM jugadores j JOIN equipos e ON e.id = j.equipo_id WHERE j.id = $1`, [id]);
 exports.estadisticasReales = (id) => uno(
   `SELECT count(*)::int AS fichas, COALESCE(sum(x.goles), 0)::int AS goles, COALESCE(sum(x.amarillas), 0)::int AS amarillas, COALESCE(sum(x.rojas), 0)::int AS rojas,

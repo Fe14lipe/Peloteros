@@ -4,7 +4,7 @@ const Sim = require('../models/simulacion');
 const Liga = require('../models/liga');
 const { resumen } = require('../services/simulador');
 const config = require('../config/liga');
-const { edadEn } = require('../services/edad');
+const { edadEn, edadJugador } = require('../services/edad');
 
 // Referencia de demostración de un partido simulado: ruta interna estable (temporada, jornada, posición en la jornada).
 // No es una transmisión: esa página lo dice.
@@ -12,10 +12,12 @@ const demo = (t, j, i) => `/demostracion/partidos/${t}/${j}/${i}`;
 const idValido = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : null);
 const GRUPO = { POR: 'Arquero', DEF: 'Defensa', DFC: 'Defensa', LD: 'Defensa', LI: 'Defensa', MED: 'Mediocampista', MCD: 'Mediocampista', MC: 'Mediocampista', MCO: 'Mediocampista', DEL: 'Delantero', ED: 'Delantero', EI: 'Delantero', DC: 'Delantero' };
 
-// Ficha pública: nombre, equipo, posición y goles publicados por la liga. La edad solo si es de un adulto.
-const ficha = (j) => ({
+// Ficha pública: nombre, equipo, posición y goles publicados por la liga. La edad (de hoy) solo si es de un adulto.
+const edadHoy = (j) => edadJugador({ nacimiento: j.fecha_nacimiento, edad_ref: j.edad != null && j.edad_fecha_ref ? { edad: j.edad, fecha: j.edad_fecha_ref } : null },
+  new Date().toISOString().slice(0, 10));
+const ficha = (j, e = edadHoy(j)) => ({
   id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, equipo: j.equipo, logo: j.logo ?? null, posicion: GRUPO[j.posicion] ?? j.posicion,
-  goles: j.goles, edad: j.edad >= 18 ? j.edad : null, nombre_por_confirmar: j.revisar,
+  goles: j.goles, edad: e?.valor >= 18 ? e.valor : null, edad_estimada: e?.valor >= 18 ? e.estimada : false, nombre_por_confirmar: j.revisar,
   origen: j.origen === 'importado' ? 'Nómina de la liga' : j.origen === 'demostracion' ? 'Datos de demostración' : 'Registrado por la administración',
 });
 
@@ -29,7 +31,7 @@ exports.equipo = async (req, res) => {
   const id = idValido(req.params.id);
   const equipo = id && await Publico.equipo(id);
   if (!equipo) return res.status(404).json({ error: 'El equipo no existe' });
-  res.json({ ...equipo, plantilla: (await Publico.plantilla(id)).map(ficha) });
+  res.json({ ...equipo, plantilla: (await Publico.plantilla(id)).map((j) => ficha(j)) });
 };
 
 exports.jugador = async (req, res) => {
