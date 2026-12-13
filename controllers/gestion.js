@@ -4,6 +4,8 @@ const Alertas = require('../models/alertas');
 const Sim = require('../models/simulacion');
 const Usuario = require('../models/usuarios');
 const Auditoria = require('../models/auditoria');
+const Panel = require('../models/panel');
+const Novedades = require('../models/novedades');
 
 const idValido = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : null);
 const texto = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -83,6 +85,7 @@ exports.solicitar = async (req, res) => {
   const u = await Usuario.porId(req.session.uid);
   const id = await Solicitud.crear(u.id, u.nombre, { ambito, equipoId: r.equipo.id, equipo: r.equipo.nombre, jugadores, motivo, fecha, mensaje });
   await Auditoria.registrar(req, 'observacion_solicitada', 'solicitud', id);
+  for (const j of jugadores) await Panel.cambiarProceso(u.id, j.id, 'observacion_solicitada', `Solicitud de observación n.º ${id}`);
   res.status(201).json({ ok: true, id, mensaje: 'Solicitud registrada. La gestiona la administración; no se envió ningún mensaje al equipo.' });
 };
 
@@ -98,6 +101,7 @@ exports.avanzarSolicitud = async (req, res) => {
   const r = await Solicitud.avanzar(id, nuevo, req.session.uid ?? null, actor, texto(req.body.nota, 300) || null, (a) => siguiente(a, nuevo));
   if (r.error) return res.status(r.status).json({ error: r.error });
   await Auditoria.registrar(req, 'observacion_' + nuevo, 'solicitud', id);
+  if (['visita_coordinada', 'observacion_realizada'].includes(nuevo)) await Novedades.deSolicitud(id, nuevo, texto(req.body.nota, 300) || null);
   res.json({ ok: true });
 };
 

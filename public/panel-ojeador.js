@@ -1,0 +1,295 @@
+// Panel principal del ojeador: resumen, búsqueda, recomendaciones, ficha (historial, proceso, observaciones, comparación y costos)
+// y centro de novedades. Usa $, esc, api, J y POS de la página. Todo dato privado viene del servidor filtrado por la sesión.
+(() => {
+  const ESTADO = { descubierto: 'Descubierto', en_seguimiento: 'En seguimiento', preseleccionado: 'Preseleccionado', observacion_solicitada: 'Observación solicitada',
+    prueba_coordinada: 'Prueba coordinada', en_pausa: 'En pausa', cerrado: 'Proceso cerrado' };
+  const COMP = { encaje: 'Encaje con la búsqueda', rendimiento: 'Rendimiento observado', potencial: 'Potencial estimado', datos: 'Suficiencia de datos',
+    disponibilidad: 'Disponibilidad', economia: 'Viabilidad económica', observaciones: 'Observaciones de conducta' };
+  const ASPECTO = { puntualidad: 'Puntualidad en una prueba', instrucciones: 'Cumplimiento de instrucciones', comunicacion: 'Comunicación en cancha', colaboracion: 'Colaboración observada', disciplina: 'Disciplina deportiva' };
+  const CLASE = { real: 'Real', simulado: 'Simulado', proceso: 'Proceso (privado)', observacion: 'Observación (privada)' };
+  const sin = (t = 'Sin dato') => `<span class="sin">${t}</span>`;
+  const n = (v) => (v == null ? sin() : esc(String(v).replace('.', ',')));
+  const fecha = (f) => (f ? new Date(f).toLocaleDateString('es-EC', { dateStyle: 'medium', timeZone: 'UTC' }) : '');
+  const dinero = (v, m) => new Intl.NumberFormat('es-EC', { style: 'currency', currency: m }).format(v);
+  const barra = (v) => (v == null ? sin() : `<div class="barra" role="img" aria-label="${v} de 100"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></div> ${n(v)}`);
+  const enviar = (url, cuerpo, errEl, method = 'POST') => api(url, { method, headers: J, body: JSON.stringify(cuerpo ?? {}) }, errEl);
+  let actual = null; // id del jugador abierto en la ficha
+
+  // ---------- Resumen ----------
+  async function panel() {
+    const d = await api('/api/ojeador/panel');
+    document.documentElement.dataset.tema = d.perfil.tema ?? '';
+    $('insignia').hidden = !d.perfil.club;
+    $('insignia').innerHTML = `${esc(d.perfil.club)} <span>${d.perfil.es_demo ? 'demo' : 'club'}</span>`;
+    badge(d.novedades.no_leidas);
+    const t = d.temporada;
+    const tarjeta = (titulo, cuerpo) => `<article class="tarj"><h3>${titulo}</h3>${cuerpo}</article>`;
+    const jug = (x) => `<button class="enlace" data-ficha="${x.id}">${esc(x.nombre)}</button> · ${esc(x.equipo ?? '')}`;
+    $('resumen').innerHTML = `
+      <p class="nota"><strong>${esc(t.etiqueta)}</strong> · jornada ${t.jornada} de ${t.total} · ${esc(t.estado)}. ${esc(t.aviso)}</p>
+      <p class="nota">${esc(d.liga_real)}</p>
+      <div class="tarjetas">
+        ${tarjeta('Líder provisional de la temporada', d.lider_talento ? `${jug(d.lider_talento)}<p class="nota">${esc(d.lider_talento.criterio)}${d.lider_talento.provisional ? ' · provisional' : ' · final'}: ${d.lider_talento.indice != null ? `índice ${n(d.lider_talento.indice)}` : `rendimiento ${n(d.lider_talento.rendimiento)}`}</p>`
+          : '<p class="nota">Sin jornadas simuladas todavía.</p>')}
+        ${tarjeta('Primer lugar de la tabla (simulada)', d.lider_equipo ? `${esc(d.lider_equipo.equipo)} · ${d.lider_equipo.pts} pts<p class="nota">${d.lider_equipo.provisional ? 'Provisional' : 'Campeón de la temporada simulada'}</p>` : '<p class="nota">Sin jornadas simuladas.</p>')}
+        ${tarjeta('Posibles jóvenes promesas', d.promesas.length ? `<ol>${d.promesas.map((x) => `<li>${jug(x)} · ${x.edad} años · índice ${n(x.indice)} (${esc(x.estado)})</li>`).join('')}</ol>`
+          : `<p class="nota">Ninguna por ahora${d.evaluados ? `: ${d.sin_edad} de ${d.evaluados} jugadores no tienen edad conocida y no reciben índice de promesa` : ''}. No se inventan edades.</p>`)}
+        ${tarjeta('Mejor joven promesa de la temporada anterior', d.anterior ? (d.anterior.promesa ? `<button class="enlace" data-ficha="${d.anterior.promesa_id}">${esc(d.anterior.promesa)}</button> · temporada simulada ${d.anterior.temporada}<p class="nota">${esc(d.anterior.criterio)}</p>`
+          : `<p class="nota">Temporada simulada ${d.anterior.temporada}: premio vacante. ${esc(d.anterior.motivo_vacante)}.</p>`) : '<p class="nota">Aún no hay una temporada anterior cerrada. El premio solo se otorga al cerrar una temporada.</p>')}
+        ${tarjeta('Presupuesto disponible', d.presupuesto ? `${dinero(d.presupuesto.valor, d.presupuesto.moneda)}<p class="nota">Configurado en tu búsqueda. Preseleccionar no lo gasta.</p>` : '<p class="nota">No configurado.</p>')}
+        ${tarjeta(`Novedades <span class="t">${d.novedades.no_leidas} sin leer</span>`, d.novedades.ultimas.length ? `<ul>${d.novedades.ultimas.map((x) => `<li>${esc(x.titulo)}${x.jugador ? ` · ${esc(x.jugador)}` : ''}</li>`).join('')}</ul>` : '<p class="nota">Sin novedades.</p>')}
+      </div>
+      ${d.cierre_actual ? `<p class="nota">Temporada simulada ${d.cierre_actual.temporada} cerrada. Campeón: ${esc(d.cierre_actual.campeon)}. Mejor joven promesa: ${d.cierre_actual.promesa ? esc(d.cierre_actual.promesa) : `vacante (${esc(d.cierre_actual.motivo_vacante)})`}.</p>` : ''}
+      <h3>Preselección</h3>
+      ${d.preseleccion.length ? `<table><thead><tr><th>Jugador</th><th>Equipo</th><th>Estado</th><th>Justificación</th></tr></thead><tbody>${d.preseleccion.map((p) => `<tr><td><button class="enlace" data-ficha="${p.jugador_id}">${esc(p.jugador)}</button></td><td>${esc(p.equipo)}</td><td>${ESTADO[p.estado]}</td><td>${esc(p.justificacion ?? '')}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="nota">Nadie preseleccionado. Abre la ficha de un jugador para hacerlo (no es un fichaje).</p>'}
+      <h3>Comparaciones recientes</h3>
+      ${d.comparaciones.length ? `<ul>${d.comparaciones.map((c) => `<li><button class="enlace" data-ficha="${c.jugador_id}">${esc(c.jugador)}</button> frente a ${esc(c.referentes)} · ${fecha(c.creado_en)}</li>`).join('')}</ul>` : '<p class="nota">Sin comparaciones guardadas.</p>'}
+      <h3>Solicitudes de observación y pruebas</h3>
+      ${d.solicitudes.length ? `<ul>${d.solicitudes.map((s) => `<li>n.º ${s.id} · ${esc(s.equipo)} · ${esc(s.jugadores.join(', '))} · <span class="t">${esc(s.estado.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '<p class="nota">Sin solicitudes.</p>'}`;
+    if (d.busqueda) llenarBusqueda(d.busqueda);
+    pintarRecomendados(d.recomendados, d.busqueda);
+  }
+
+  // ---------- Búsqueda y recomendados ----------
+  const fb = () => $('fBusqueda');
+  function llenarBusqueda(b) {
+    const f = fb();
+    f.posicion.value = b.posicion; f.edad_min.value = b.edad_min ?? ''; f.edad_max.value = b.edad_max ?? ''; f.minutos_min.value = b.minutos_min;
+    f.presupuesto.value = b.presupuesto ?? ''; f.moneda.value = b.moneda; f.horizonte.value = b.horizonte;
+    f.querySelectorAll('[name=prioridad]').forEach((c) => { c.checked = b.prioridades.includes(c.value); });
+  }
+  function pintarRecomendados(lista, b) {
+    $('recomendados').innerHTML = !b ? '<p class="nota">Configura tu búsqueda para ver candidatos.</p>'
+      : lista.length ? `<table><thead><tr><th>Jugador</th><th>Equipo</th><th>Minutos</th><th>Recomendación</th><th>Conclusión</th></tr></thead><tbody>
+        ${lista.map((x) => `<tr><td><button class="enlace" data-ficha="${x.id}">${esc(x.nombre)}</button></td><td>${esc(x.equipo)}</td><td>${x.minutos}</td>
+          <td>${barra(x.puntaje)}${x.parcial ? ' <span class="t">parcial</span>' : ''}</td><td>${esc(x.conclusion)}</td></tr>`).join('')}</tbody></table>
+        <p class="nota">Ordenado por la recomendación (modelo multicriterio). Separa promesa, encaje, confianza y economía en la ficha. La decisión es tuya.</p>`
+      : '<p class="nota">Sin candidatos todavía: la temporada simulada no tiene jornadas o nadie juega en esa posición.</p>';
+  }
+
+  // ---------- Ficha ----------
+  async function ficha(id) {
+    actual = Number(id);
+    const d = await api(`/api/ojeador/ficha/${id}`);
+    const j = d.jugador, s = d.sim, r = d.recomendacion, pv = d.privado;
+    const ev = s?.evaluacion;
+    $('ficha').innerHTML = `
+      <h2>${j.logo ? `<img src="${esc(j.logo)}" alt="" width="28" height="28" style="vertical-align:middle"> ` : ''}${esc(j.nombre)}</h2>
+      <p>${esc(j.equipo)} · ${esc(POS[j.posicion] || j.posicion)} · ${j.edad != null ? `${j.edad} años` : sin('Edad desconocida')}
+        ${pv.proceso ? ` · <span class="t">${ESTADO[pv.proceso.estado]}</span>` : ''}</p>
+      <div class="dos">
+        <div>
+          <h3>${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span></h3>
+          ${s?.estadisticas ? `<p>${s.estadisticas.pj} partidos · ${s.estadisticas.minutos} min · ${s.estadisticas.goles} goles · ${s.estadisticas.asistencias} asistencias · ${s.estadisticas.amarillas} amarillas · ${s.estadisticas.rojas} rojas</p>
+            <p>${s.disponibilidad.lesion ? `Lesionado (simulado): ${s.disponibilidad.lesion} jornada(s)` : s.disponibilidad.sancion ? `Suspendido (simulado): ${s.disponibilidad.sancion} partido(s)` : 'Disponible'}</p>` : '<p class="nota">Sin jornadas simuladas.</p>'}
+          ${ev ? `<p>Evaluación <strong>${esc(ev.estado)}</strong>${ev.motivo_estado ? ` (${esc(ev.motivo_estado)})` : ''} · rendimiento ${n(ev.rendimiento)} · índice de promesa ${ev.indice != null ? n(ev.indice) : sin('sin índice')} · confianza ${ev.confianza ? esc(ev.confianza.nivel) : sin()}</p>
+            ${ev.componentes.length ? `<p class="nota">${ev.componentes.map((c) => `${esc(c.componente)} ${n(c.valor)} × ${Math.round(c.peso_efectivo * 100)} %`).join(' · ')}. Modelo ${esc(ev.modelo)}.</p>` : ''}
+            ${ev.limitaciones.map((l) => `<p class="nota">${esc(l)}</p>`).join('')}` : ''}
+          ${s ? `<p class="nota">${esc(s.aviso)}</p>` : ''}
+        </div>
+        <div>
+          <h3>Recomendación para tu búsqueda</h3>
+          ${r ? `<p><strong>${esc(r.conclusion)}</strong>${r.parcial ? ' <span class="t">recomendación parcial</span>' : ''} · puntaje ${n(r.puntaje)} · modelo ${esc(r.version)} (${esc(r.horizonte)})</p>
+            <table><thead><tr><th>Componente</th><th>Valor</th><th>Peso</th><th>Aporte</th></tr></thead><tbody>
+            ${r.componentes.map((c) => `<tr><td>${COMP[c.componente]}</td><td>${c.valor == null ? sin('No disponible (no penaliza)') : barra(c.valor)}</td><td>${Math.round(c.peso_efectivo * 100)} % <span class="nota">(config. ${Math.round(c.peso * 100)} %)</span></td><td>${n(c.aporte)}</td></tr>`).join('')}
+            </tbody></table>
+            ${r.encaje_detalle.length ? `<p class="nota">Encaje: ${r.encaje_detalle.map((x) => `${esc(x.criterio)} ${n(x.valor)}`).join(' · ')}</p>` : ''}
+            ${r.motivos.map((m) => `<p class="nota">• ${esc(m)}</p>`).join('')}
+            <p class="nota">Orienta la observación; la decisión final es tuya.</p>` : '<p class="nota">Configura tu búsqueda para calcularla.</p>'}
+        </div>
+      </div>
+
+      <h3>Proceso de scouting</h3>
+      <form id="fProceso" class="fila">
+        <select name="estado" aria-label="Estado del proceso">${Object.entries(ESTADO).map(([k, v]) => `<option value="${k}" ${pv.proceso?.estado === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <input name="justificacion" maxlength="400" placeholder="Justificación (obligatoria para preseleccionar)" value="${esc(pv.proceso?.justificacion ?? '')}" style="flex:1;min-width:200px">
+        <button>Actualizar</button>
+        <button type="button" class="linea" id="irSolicitud">Solicitar observación</button>
+      </form>
+      <p class="err" id="errProceso" role="status"></p>
+      <p class="nota">Preseleccionar no es fichar ni compromete presupuesto. Los contactos con el equipo se gestionan por la administración con su presidente o representante.</p>
+
+      <h3>Comparar con la plantilla de mi club</h3>
+      <div id="plantillaSel"></div>
+      <div id="comparacion"></div>
+
+      <h3>Escenario económico del candidato</h3>
+      ${formEconomico('jugador_id', j.id, d.escenario)}
+
+      <h3>Observación estructurada</h3>
+      <form id="fObs">
+        <div class="fila">
+          <select name="aspecto" aria-label="Aspecto"><option value="">Nota libre (sin aspecto)</option>${Object.entries(ASPECTO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+          <select name="valoracion" aria-label="Valoración"><option value="">Sin valoración</option>${[1, 2, 3, 4, 5].map((v) => `<option>${v}</option>`).join('')}</select>
+          <select name="naturaleza" aria-label="Naturaleza"><option value="hecho">Hecho observado</option><option value="opinion">Opinión</option></select>
+          <select name="verificacion" aria-label="Verificación"><option value="presenciada">Presenciada por mí</option><option value="confirmada_equipo">Confirmada por el equipo</option><option value="no_verificada">No verificada</option></select>
+          <input name="fecha" type="date" aria-label="Fecha de la observación">
+          <input name="fuente" maxlength="120" placeholder="Fuente (p. ej. prueba del 12/03)">
+        </div>
+        <label class="campo">Descripción<textarea name="texto" maxlength="600" rows="2" required></textarea></label>
+        <button class="linea">Guardar observación</button><p class="err" role="status"></p>
+      </form>
+      <p class="nota">Solo hechos deportivos y conductas observadas en cancha o en una prueba. No registres rumores ni vida privada. Estas observaciones no cambian el índice de talento; en la recomendación pesan 0 % salvo que se configure otro peso, y siempre se muestran.</p>
+
+      <h3>Historial</h3>
+      <ol class="linea-tiempo">${d.historial.map((h) => `<li><span class="t">${CLASE[h.clase]}</span> <strong>${esc(h.titulo)}</strong>${h.desde ? ` · ${fecha(h.desde)}${h.hasta ? ` a ${fecha(h.hasta)}` : ''}` : ''}${h.detalle ? `<div class="nota">${esc(h.detalle)}</div>` : ''}</li>`).join('')}</ol>
+      <p class="nota">Lo marcado como privado solo lo ves tú. Seguimiento: liga real ${pv.sigue_real ? 'sí' : 'no'} · simulación ${pv.sigue_sim ? 'sí' : 'no'}.</p>
+      <p><button class="linea" id="cerrarFicha">Cerrar ficha</button></p>`;
+    $('ficha').hidden = false;
+    $('ficha').focus(); $('ficha').scrollIntoView();
+    await selectorPlantilla(j.grupo);
+  }
+
+  function formEconomico(campo, id, e) {
+    return `<form class="fEco fila" data-campo="${campo}" data-id="${id}">
+      <label class="chk">Incorporación <input name="costo_incorporacion" type="number" min="0" step="0.01" required value="${e?.costo_incorporacion ?? ''}"></label>
+      <label class="chk">Mensual <input name="remuneracion_mensual" type="number" min="0" step="0.01" required value="${e?.remuneracion_mensual ?? ''}"></label>
+      <label class="chk">Meses <input name="meses" type="number" min="1" max="120" required value="${e?.meses ?? 12}"></label>
+      <label class="chk">Otros <input name="otros_costos" type="number" min="0" step="0.01" value="${e?.otros_costos ?? 0}"></label>
+      <label class="chk">Moneda <input name="moneda" maxlength="3" required value="${esc(e?.moneda ?? 'USD')}" style="width:64px"></label>
+      <select name="tipo" aria-label="Tipo de cifra"><option value="supuesto">Supuesto de demostración</option><option value="documentado" ${e?.tipo === 'documentado' ? 'selected' : ''}>Cifra documentada</option></select>
+      <label class="chk"><input type="checkbox" name="comprometido" ${e?.comprometido ? 'checked' : ''}> Costo ya comprometido</label>
+      <button class="linea">Calcular y guardar</button>
+      <span class="resultado">${e ? `Total: <strong>${dinero(e.total ?? 0, e.moneda)}</strong> (${e.tipo === 'documentado' ? 'documentado' : 'supuesto'})` : 'Información económica insuficiente'}</span>
+      <span class="err" role="status"></span></form>`;
+  }
+
+  async function selectorPlantilla(grupo) {
+    const p = await api('/api/ojeador/plantilla');
+    const propios = p.jugadores.filter((x) => x.posicion === grupo);
+    $('plantillaSel').innerHTML = !p.club ? '<p class="nota">Tu cuenta no tiene club asignado.</p>'
+      : propios.length ? `<p class="nota">Jugadores de ${esc(p.club.nombre)} en una posición equivalente (${esc(POS[grupo] || grupo)}):</p>
+        <div class="fila">${propios.map((x) => `<label class="chk"><input type="checkbox" data-ref="${x.id}" checked> ${esc(x.nombre)}${x.ficticio ? ' <span class="t">ficticio</span>' : ''}</label>`).join('')}
+        <button class="linea" id="comparar">Comparar</button></div>`
+        : `<p class="nota">No hay jugadores de ${esc(p.club.nombre)} cargados para esa posición. Importa la plantilla con su fuente (CSV).</p>`;
+  }
+
+  async function comparar(guardar) {
+    const refs = [...document.querySelectorAll('[data-ref]:checked')].map((c) => c.dataset.ref);
+    if (!refs.length) { $('comparacion').innerHTML = '<p class="err">Marca al menos un jugador de tu plantilla.</p>'; return; }
+    const d = await api(`/api/ojeador/comparar/${actual}?ref=${refs.join(',')}`);
+    if (guardar) await enviar('/api/ojeador/comparaciones', { jugador_id: actual, referentes: refs.map(Number) });
+    const c = d.columnas;
+    const fila = (t, f) => `<tr><th scope="row">${t}</th>${c.map((x) => `<td>${f(x)}</td>`).join('')}</tr>`;
+    const eco = d.economia;
+    $('comparacion').innerHTML = `
+      <div class="aviso"><strong>Contexto:</strong> ${esc(d.contexto)}</div>
+      <div class="tabla"><table><thead><tr><th></th>${c.map((x) => `<th>${esc(x.nombre)}<div class="nota">${esc(x.etiqueta)}</div></th>`).join('')}</tr></thead><tbody>
+        ${fila('Edad', (x) => (x.edad != null ? x.edad : sin('Desconocida')))}
+        ${fila('Posición / función', (x) => `${esc(POS[x.posicion] || x.posicion)}${x.funcion ? ` · ${esc(x.funcion)}` : ''}`)}
+        ${fila('Competición', (x) => esc(x.competicion))}
+        ${fila('Temporada y periodo', (x) => `${esc(x.temporada)}${x.periodo ? ` · ${esc(x.periodo)}` : ''}`)}
+        ${fila('Partidos', (x) => (x.partidos != null ? x.partidos : sin(x.nota_partidos ?? 'Sin dato')))}
+        ${fila('Minutos', (x) => n(x.minutos))}
+        ${fila('Titularidades', (x) => n(x.titularidades))}
+        ${fila('Goles', (x) => n(x.goles))}
+        ${fila('Asistencias', (x) => n(x.asistencias))}
+        ${fila('Goles por 90', (x) => (x.goles90 != null ? n(x.goles90) : sin('Sin minutos: no se calcula')))}
+        ${fila('Asistencias por 90', (x) => (x.asist90 != null ? n(x.asist90) : sin('Sin minutos: no se calcula')))}
+        ${fila('Regularidad (% de minutos del equipo)', (x) => (x.regularidad != null ? `${x.regularidad} %` : sin()))}
+        ${fila('Disponibilidad', (x) => (x.disponibilidad ? esc(x.disponibilidad) : sin()))}
+        ${fila('Evaluación Peloteros / confianza', (x) => (x.evaluacion != null ? `${n(x.evaluacion)} · ${esc(x.confianza ?? '')}` : sin('No evaluado')))}
+        ${fila('Fuente', (x) => `<span class="nota">${esc(x.fuente)}</span>`)}
+      </tbody></table></div>
+      ${d.avisos.map((a) => `<p class="nota">• ${esc(a)}</p>`).join('')}
+      <h3>Costos con el mismo horizonte</h3>
+      ${eco.suficiente ? `<table><thead><tr><th>Alternativa</th><th>Costo total (${eco.meses} meses)</th><th>Evitable</th><th>Tipo</th></tr></thead><tbody>
+        ${eco.alternativas.map((a) => `<tr><td>${esc(a.nombre)}</td><td>${dinero(a.total, eco.moneda)}</td><td>${a.escenario.comprometido ? 'No: ya comprometido' : dinero(a.evitable, eco.moneda)}</td><td>${a.escenario.tipo === 'documentado' ? 'Documentado' : 'Supuesto'}</td></tr>`).join('')}</tbody></table>
+        <p class="nota">Un costo ya comprometido del jugador actual no se cuenta como ahorro al incorporar a otro.</p>`
+        : `<p class="nota"><strong>${esc(eco.mensaje)}</strong>. Lo deportivo se evalúa por separado. Carga un escenario para cada alternativa:</p>`}
+      ${c.filter((x) => x.tipo === 'plantilla').map((x) => `<p class="nota">${esc(x.nombre)}:</p>${formEconomico('plantilla_id', x.id, eco.alternativas.find((a) => a.nombre === x.nombre)?.escenario)}`).join('')}
+      <p><button class="linea" id="guardarComp">Guardar esta comparación</button></p>`;
+  }
+
+  // ---------- Novedades ----------
+  let ultimo = 0;
+  function badge(nl) { $('nBadge').textContent = nl; $('nBadge').hidden = !nl; $('campana').setAttribute('aria-label', `Novedades: ${nl} sin leer`); }
+  function toast(x) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status');
+    t.innerHTML = `<strong>${esc(x.titulo)}</strong>${x.jugador ? `<div>${esc(x.jugador)} · ${esc(x.equipo ?? '')}</div>` : ''}`;
+    $('toasts').append(t); setTimeout(() => t.remove(), 6000);
+  }
+  async function novedades(primera) {
+    const d = await api(`/api/ojeador/novedades?despues=${primera ? 0 : ultimo}`);
+    if (!primera) d.novedades.filter((x) => !x.leida).slice(0, 3).forEach(toast);
+    if (d.novedades.length) ultimo = Math.max(ultimo, ...d.novedades.map((x) => x.id));
+    badge(d.no_leidas);
+    if (primera || !$('bNovedades').hidden) await listaNovedades();
+  }
+  const FUENTE = { simulada: 'Temporada simulada', real: 'Liga real', observacion: 'Observación', prueba: 'Evento de prueba' };
+  async function listaNovedades() {
+    const d = await api('/api/ojeador/novedades');
+    $('listaNovedades').innerHTML = d.novedades.length ? d.novedades.map((x) => `<div class="item${x.leida ? '' : ' nueva'}">
+      <span class="t">${FUENTE[x.fuente]}</span> <strong>${esc(x.titulo)}</strong>${x.leida ? '' : ' <strong>Nueva</strong>'}
+      <div>${x.jornada ? `Jornada ${x.jornada}` : fecha(x.fecha ?? x.creado_en)}${x.jugador ? ` · <button class="enlace" data-ficha="${x.jugador_id}">${esc(x.jugador)}</button> · ${esc(x.equipo)}` : ''}</div>
+      ${x.detalle ? `<div class="nota">${esc(x.detalle)}</div>` : ''}
+      ${x.jugador_id ? `<div class="fila">${x.proceso ? `<span class="nota">Proceso: ${ESTADO[x.proceso]}</span>` : ''}
+        <button class="linea" data-accion="en_seguimiento" data-jugador="${x.jugador_id}">Mantener seguimiento</button>
+        <button class="linea" data-accion="en_pausa" data-jugador="${x.jugador_id}">Pausar</button>
+        <button class="linea" data-accion="cerrado" data-jugador="${x.jugador_id}">Cerrar</button></div>` : ''}
+      ${x.leida ? '' : `<button class="enlace" data-leer="${x.id}">Marcar como leída</button>`}</div>`).join('')
+      : '<p class="nota">Sin novedades. Llegan cuando se juega una jornada simulada con jugadores que sigues, se completa una observación o la administración publica un evento de prueba.</p>';
+  }
+
+  // ---------- Eventos ----------
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    try {
+      if (b.dataset.ficha) await ficha(b.dataset.ficha);
+      else if (b.id === 'cerrarFicha') $('ficha').hidden = true;
+      else if (b.id === 'comparar') await comparar(false);
+      else if (b.id === 'guardarComp') { await comparar(true); b.textContent = 'Comparación guardada'; await panel(); }
+      else if (b.id === 'campana') { $('bNovedades').hidden = !$('bNovedades').hidden; if (!$('bNovedades').hidden) { await listaNovedades(); $('bNovedades').scrollIntoView(); } }
+      else if (b.dataset.leer) { await enviar('/api/ojeador/novedades/leidas', { id: Number(b.dataset.leer) }); await novedades(true); }
+      else if (b.id === 'leerTodas') { await enviar('/api/ojeador/novedades/leidas', {}); await novedades(true); }
+      else if (b.dataset.accion) {
+        await enviar(`/api/ojeador/procesos/${b.dataset.jugador}`, { estado: b.dataset.accion, justificacion: 'Decisión tras una novedad' }, undefined, 'PUT');
+        await Promise.all([listaNovedades(), panel()]);
+      } else if (b.id === 'irSolicitud') {
+        const f = $('fSol'), j = (await api(`/api/ojeador/ficha/${actual}`)).jugador;
+        f.ambito.value = 'sim'; f.ambito.dispatchEvent(new Event('change'));
+        setTimeout(() => { f.equipo_id.value = j.equipo_id; f.equipo_id.dispatchEvent(new Event('change')); }, 300);
+        setTimeout(() => { const c = $('solJugadores').querySelector(`input[value="${j.id}"]`); if (c) c.checked = true; f.motivo.value ||= `Observar a ${j.nombre}`; $('bSolicitar').scrollIntoView(); }, 900);
+      }
+    } catch { /* el error ya se muestra */ }
+  });
+
+  document.addEventListener('submit', async (e) => {
+    const f = e.target;
+    if (f.id === 'fBusqueda') {
+      e.preventDefault();
+      const c = { posicion: f.posicion.value, edad_min: f.edad_min.value, edad_max: f.edad_max.value, minutos_min: f.minutos_min.value || 0,
+        presupuesto: f.presupuesto.value, moneda: f.moneda.value, horizonte: f.horizonte.value,
+        prioridades: [...f.querySelectorAll('[name=prioridad]:checked')].map((x) => x.value) };
+      try { await enviar('/api/ojeador/busqueda', c, $('errBusqueda'), 'PUT'); $('errBusqueda').innerHTML = '<span class="ok">Búsqueda guardada.</span>'; await panel(); } catch { /* mostrado */ }
+    } else if (f.id === 'fProceso') {
+      e.preventDefault();
+      try {
+        const r = await enviar(`/api/ojeador/procesos/${actual}`, { estado: f.estado.value, justificacion: f.justificacion.value }, $('errProceso'), 'PUT');
+        await ficha(actual); if (r.aviso) $('errProceso').innerHTML = `<span class="ok">${esc(r.aviso)}</span>`; await panel();
+      } catch { /* mostrado */ }
+    } else if (f.id === 'fObs') {
+      e.preventDefault();
+      const c = Object.fromEntries(new FormData(f));
+      try { await enviar(`/api/ojeador/ficha/${actual}/observaciones`, c, f.querySelector('.err')); await ficha(actual); } catch { /* mostrado */ }
+    } else if (f.classList.contains('fEco')) {
+      e.preventDefault();
+      const c = Object.fromEntries(new FormData(f));
+      c.comprometido = f.comprometido.checked; c[f.dataset.campo] = Number(f.dataset.id);
+      try {
+        const r = await enviar('/api/ojeador/escenarios', c, f.querySelector('.err'), 'PUT');
+        f.querySelector('.resultado').innerHTML = `Total: <strong>${dinero(r.total, r.moneda)}</strong> · ${esc(r.aviso)}`;
+        if ($('comparacion').innerHTML && f.dataset.campo === 'plantilla_id') await comparar(false);
+      } catch { /* mostrado */ }
+    }
+  });
+
+  window.abrirFicha = ficha;
+  window.cargarPanel = async () => {
+    await Promise.all([panel(), novedades(true)]);
+    setInterval(() => novedades(false).catch(() => {}), 20000); // ponytail: sondeo cada 20 s; usar SSE si hiciera falta tiempo real
+  };
+})();

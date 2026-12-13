@@ -13,7 +13,7 @@
     const porEquipo = Map.groupBy ? Map.groupBy(lista, (a) => a.equipo) : lista.reduce((m, a) => m.set(a.equipo, [...(m.get(a.equipo) ?? []), a]), new Map());
     $('alertas').innerHTML = [...porEquipo].map(([equipo, as]) => `<details class="item" ${as.some((a) => !a.vista) ? 'open' : ''}><summary>${esc(equipo)} · ${as.length} ${as.length === 1 ? 'señal' : 'señales'}</summary>
       ${as.map((a) => `<div class="item"><input type="checkbox" data-sim-comparar="${a.jugador_id}" aria-label="Comparar a ${esc(a.jugador)}">
-        <span class="t ${esc(a.tipo)}">${TIPO[a.tipo] ?? esc(a.tipo)}</span>${a.vista ? '' : ' <strong>Nueva</strong>'} <button class="enlace" data-al-ver="${a.jugador_id}">${esc(a.jugador)}</button> · índice ${a.indice ?? 'sin dato'}
+        <span class="t ${esc(a.tipo)}">${TIPO[a.tipo] ?? esc(a.tipo)}</span>${a.vista ? '' : ' <strong>Nueva</strong>'} <button class="enlace" data-al-ver="${a.jugador_id}">${esc(a.jugador)}</button> · <button class="enlace" data-ficha="${a.jugador_id}">Abrir ficha</button> · índice ${a.indice ?? 'sin dato'}
         <div>Jornada ${a.jornada}: ${esc(a.motivo)}</div></div>`).join('')}</details>`).join('')
       + (lista.length ? '<p class="nota">Marca dos jugadores y pulsa «Comparar dos marcados» en el escenario de demostración. El índice es una estimación, no una certeza.</p>' : '');
   }

@@ -1,0 +1,22 @@
+/* Temas del panel por club: PREFERENCIAS VISUALES de este proyecto para la demostración, no manuales oficiales de marca.
+   La base azul marino de Peloteros se conserva; el club cambia cabecera, acentos, botones, selecciones, gráficos e insignia.
+   El servidor decide el tema según el club de la cuenta (data-tema en <html>). Contrastes verificados ≥ 4.5:1 en textos. */
+:root { --cab-fondo: var(--superficie); --cab-texto: var(--texto); --cab-acento: var(--acento); --club-1: var(--acento); --club-2: var(--acento); }
+[data-tema='idv'] { --acento: #5aa9ff; --sobre-acento: #071525; accent-color: #5aa9ff; --cab-fondo: #0d2f66; --cab-texto: #ffffff; --cab-acento: #9ccbff; --club-1: #0d2f66; --club-2: #5aa9ff; }
+[data-tema='ldu'] { --acento: #ffffff; --sobre-acento: #0b1a2e; accent-color: #ffffff; --cab-fondo: #ffffff; --cab-texto: #0b1a2e; --cab-acento: #0b1a2e; --club-1: #ffffff; --club-2: #0b1a2e; }
+[data-tema='barcelona'] { --acento: #ffd100; --sobre-acento: #111111; accent-color: #ffd100; --cab-fondo: #ffd100; --cab-texto: #111111; --cab-acento: #111111; --club-1: #ffd100; --club-2: #111111; }
+[data-tema='aucas'] { --acento: #ffcc00; --sobre-acento: #111111; accent-color: #ffcc00; --cab-fondo: #b3122a; --cab-texto: #ffffff; --cab-acento: #ffcc00; --club-1: #ffcc00; --club-2: #b3122a; }
+[data-tema='emelec'] { --acento: #33b1ff; --sobre-acento: #071525; accent-color: #33b1ff; --cab-fondo: #0040e0; --cab-texto: #ffffff; --cab-acento: #bfe6ff; --club-1: #0040e0; --club-2: #33b1ff; }
+
+header { background: var(--cab-fondo) !important; color: var(--cab-texto); }
+header .logo, header #quien { color: var(--cab-texto) !important; }
+header .logo b, header a { color: var(--cab-acento) !important; }
+header button.linea { color: var(--cab-texto); border-color: currentColor; }
+[data-tema='aucas'] header { border-bottom: 4px solid #ffcc00 !important; }
+[data-tema='ldu'] header { border-bottom: 2px solid #0b1a2e !important; }
+::selection { background: var(--acento); color: var(--sobre-acento); }
+.insignia { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 99px; font-weight: 800; font-size: 12px;
+  background: var(--acento); color: var(--sobre-acento); border: 1px solid var(--cab-texto); box-shadow: inset 6px 0 0 var(--club-1); }
+.insignia span { border: 1px solid currentColor; padding: 0 6px; border-radius: 99px; font-weight: 600; }
+.barra { height: 8px; border-radius: 99px; background: var(--superficie-2); overflow: hidden; min-width: 60px; }
+.barra i { display: block; height: 100%; background: var(--acento); }

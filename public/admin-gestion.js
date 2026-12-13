@@ -73,16 +73,19 @@
   $('fParam').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/api/admin/parametros', datos(e.target)); $('simAviso').textContent = 'Parámetros guardados. Se aplican desde la próxima revisión de alertas.'; await cargar(); } catch { /* mensaje arriba */ } });
   const simular = (completa) => async (e) => {
     e.target.disabled = true;
-    try { const r = await api('/api/admin/simulacion/avanzar', { desde: jornada, completa }); $('simAviso').textContent = `Simulado hasta la jornada ${r.jornada}. Alertas nuevas: ${r.alertas}.`; }
+    try { const r = await api('/api/admin/simulacion/avanzar', { desde: jornada, completa }); $('simAviso').textContent = `Simulado hasta la jornada ${r.jornada}. Alertas nuevas: ${r.alertas}. Novedades entregadas: ${r.novedades}.`; }
     catch { /* mensaje arriba */ }
     e.target.disabled = false;
     await cargar();
   };
   $('avanzar').addEventListener('click', simular(false));
   $('completa').addEventListener('click', simular(true));
+  $('prueba').addEventListener('click', async () => {
+    try { const r = await api('/api/admin/novedades/prueba', {}); $('simAviso').textContent = `Evento de prueba publicado para ${r.destinatarios} ojeadores.`; } catch { /* mensaje arriba */ }
+  });
   $('reiniciar').addEventListener('click', async () => {
-    if (!confirm('¿Empezar una temporada nueva desde la jornada 1? Se borran los resultados simulados y sus alertas, y se toma la plantilla actual de cada equipo. Los datos de la liga real no cambian.')) return;
-    try { await api('/api/admin/simulacion/reiniciar', { confirmar: true }); $('simAviso').textContent = 'Temporada reiniciada.'; await cargar(); } catch { /* mensaje arriba */ }
+    if (!confirm('¿Empezar una temporada nueva desde la jornada 1? Se descartan los resultados de la temporada en curso y sus alertas (las temporadas ya cerradas se conservan), se usa otra semilla y se toma la plantilla actual de cada equipo. Los datos de la liga real no cambian.')) return;
+    try { await api('/api/admin/simulacion/reiniciar', { confirmar: true }); $('simAviso').textContent = 'Nueva temporada simulada creada (jornada 0).'; await cargar(); } catch { /* mensaje arriba */ }
   });
   cargar();
 })();

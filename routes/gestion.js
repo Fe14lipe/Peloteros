@@ -28,5 +28,6 @@ router.get('/admin/simulacion', admin, w(G.simulacion));
 router.post('/admin/simulacion/avanzar', admin, w(G.avanzarSimulacion));
 router.post('/admin/simulacion/reiniciar', admin, w(G.reiniciarSimulacion));
 router.post('/admin/parametros', admin, w(G.parametros));
+router.post('/admin/novedades/prueba', admin, w(require('../controllers/panel').eventoPrueba));
 
 module.exports = router;

@@ -2,6 +2,7 @@
 const Ojeador = require('../models/ojeadores');
 const Auditoria = require('../models/auditoria');
 const { promesa, PESOS } = require('./promesa');
+const temas = require('../config/temas');
 
 const GRUPOS = ['POR', 'DEF', 'MED', 'DEL'];
 const ETIQUETA_DEMO = 'Ojeador ficticio — cuenta de demostración';
@@ -34,7 +35,8 @@ const publico = (j) => {
 exports.perfil = async (req, res) => {
   const p = await Ojeador.perfil(req.session.uid);
   if (!p) return res.status(404).json({ error: 'No existe el perfil' });
-  res.json({ ...p, etiqueta: p.es_demo ? ETIQUETA_DEMO : null,
+  res.json({ ...p, etiqueta: p.es_demo ? (p.descripcion?.startsWith('Cuenta de demostración') ? 'Cuenta de demostración; afiliación simulada' : ETIQUETA_DEMO) : null,
+    tema: temas[p.club_catalogo] ?? null, // el tema sale del club de la cuenta, no del navegador
     aviso_acreditacion: p.acreditacion ? 'Acreditación declarada por el usuario: no está validada ante ninguna entidad' : null,
     aviso_verificacion: p.es_demo ? 'Aprobación de demostración: no equivale a una verificación profesional real' : null });
 };

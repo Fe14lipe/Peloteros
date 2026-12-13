@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel del ojeador · Peloteros</title>
   <link rel="stylesheet" href="/tema.css">
+  <link rel="stylesheet" href="/temas-club.css">
   <style>
     :root { --verde: var(--fondo); --verde2: var(--superficie-2); --oro: var(--acento); --crema: var(--fondo); --rojo: var(--error); }
     * { box-sizing: border-box; }
@@ -47,6 +48,21 @@
     #simCuerpo { overflow-x: auto; }
     details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; }
     button:disabled { opacity: .6; cursor: wait; }
+    .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+    .tarj { background: var(--superficie-2); border-radius: 12px; padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
+    .tarj h3 { margin: 0 0 6px; font-size: 14px; color: var(--acento); }
+    .tarj ol, .tarj ul { margin: 0; padding-left: 18px; }
+    .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+    .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .linea-tiempo { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--acento); }
+    .linea-tiempo li { padding: 6px 0 8px 12px; }
+    .item { padding: 10px 0; border-bottom: 1px solid var(--borde); }
+    .item.nueva { border-left: 3px solid var(--acento); padding-left: 10px; }
+    #campana { position: relative; }
+    #nBadge { position: absolute; top: -6px; right: -6px; background: var(--error); color: #071525; border-radius: 99px; font-size: 11px; padding: 1px 6px; font-weight: 800; }
+    #toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 10; max-width: min(360px, calc(100vw - 32px)); }
+    .toast { background: var(--superficie); border: 1px solid var(--acento); border-radius: 10px; padding: 10px 14px; box-shadow: var(--sombra); }
+    .tabla { overflow-x: auto; }
     @media (max-width: 640px) { th:nth-child(4), td:nth-child(4) { display: none; } }
   </style>
 </head>
@@ -54,13 +70,54 @@
 <header><div class="in">
   <span class="logo">Peloteros<b>.</b></span>
   <span class="demo" id="etiqueta" hidden>Ojeador ficticio — cuenta de demostración</span>
+  <span class="insignia" id="insignia" hidden></span>
   <span class="espacio"></span>
+  <button class="linea" id="campana" aria-label="Novedades">Novedades <span id="nBadge" hidden>0</span></button>
   <a href="/torneo" style="color:var(--acento)">Torneo</a>
   <span id="quien"></span>
   <button class="linea" id="salir">Cerrar sesión</button>
 </div></header>
 
 <main>
+  <section class="box" id="bNovedades" hidden>
+    <h2>Centro de novedades</h2>
+    <p class="nota">Cada novedad nace de un evento guardado (jornada simulada, observación completada o evento de prueba). Las de jugadores reales en la simulación son hipótesis deportivas, no hechos.</p>
+    <button class="linea" id="leerTodas">Marcar todas como leídas</button>
+    <div id="listaNovedades"></div>
+  </section>
+
+  <section class="box" id="bPanel" hidden>
+    <h2>Panel del club</h2>
+    <div id="resumen"><p class="nota">Cargando…</p></div>
+  </section>
+
+  <section class="box" id="ficha" hidden tabindex="-1"></section>
+
+  <section class="box" id="bBusqueda" hidden>
+    <h2>Necesidad del club</h2>
+    <form id="fBusqueda">
+      <div class="fila">
+        <label class="chk">Posición <select name="posicion" required><option value="POR">Arquero</option><option value="DEF">Defensa</option><option value="MED">Mediocampista</option><option value="DEL">Delantero</option></select></label>
+        <label class="chk">Edad <input name="edad_min" type="number" min="14" max="40" aria-label="Edad mínima"> a <input name="edad_max" type="number" min="14" max="40" aria-label="Edad máxima"></label>
+        <label class="chk">Minutos mínimos <input name="minutos_min" type="number" min="0" max="10000" value="0"></label>
+        <label class="chk">Horizonte <select name="horizonte"><option value="desarrollo">Desarrollo</option><option value="inmediata">Incorporación inmediata</option></select></label>
+        <label class="chk">Presupuesto <input name="presupuesto" type="number" min="0" step="0.01" placeholder="Opcional"></label>
+        <label class="chk">Moneda <input name="moneda" maxlength="3" value="USD" style="width:64px"></label>
+      </div>
+      <div class="fila" style="margin-top:8px"><span>Prioridades:</span>
+        <label class="chk"><input type="checkbox" name="prioridad" value="goles"> Goles</label>
+        <label class="chk"><input type="checkbox" name="prioridad" value="asistencias"> Asistencias</label>
+        <label class="chk"><input type="checkbox" name="prioridad" value="regularidad"> Regularidad</label>
+        <label class="chk"><input type="checkbox" name="prioridad" value="disciplina"> Disciplina</label>
+        <button>Guardar búsqueda</button>
+      </div>
+      <p class="err" id="errBusqueda" role="status"></p>
+    </form>
+    <p class="nota">Promesa, encaje con esta búsqueda, confianza y viabilidad económica se calculan por separado: alguien prometedor puede no encajar en esta búsqueda. Si la edad es desconocida, el rango de edad no se comprueba ni penaliza.</p>
+    <h3>Talentos recomendados</h3>
+    <div id="recomendados"></div>
+  </section>
+
   <section class="box" id="perfil"><h2>Mi perfil</h2><p class="nota">Cargando…</p></section>
 
   <section class="box" id="bAlertas" hidden>
@@ -139,6 +196,8 @@
 <script src="/formularios.js"></script>
 <script src="/simulacion.js"></script>
 <script src="/gestion-ojeador.js"></script>
+<script src="/panel-ojeador.js"></script>
+<div id="toasts" aria-live="polite"></div>
 <script>
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -183,6 +242,11 @@
     $('bSim').hidden = !verificado;
     $('bAlertas').hidden = !verificado;
     $('bSolicitar').hidden = !verificado;
+    $('bPanel').hidden = !verificado;
+    $('bBusqueda').hidden = !verificado;
+    $('campana').hidden = !verificado;
+    if (p.etiqueta) $('etiqueta').textContent = p.etiqueta;
+    document.documentElement.dataset.tema = p.tema ?? '';
   }
 
   const fila = (j, conNivel) => `<tr>
@@ -229,7 +293,7 @@
     if (verificado) {
       const eq = await api('/api/ojeador/equipos');
       $('equipo').innerHTML += eq.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
-      await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion()]);
+      await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion(), window.cargarPanel()]);
     }
     await cargarSeguimiento();
   })();

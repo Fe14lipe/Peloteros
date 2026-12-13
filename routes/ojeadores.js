@@ -25,4 +25,22 @@ router.get('/ojeador/simulacion/jugadores/:id', soloOjeador, O.requiereVerificad
 router.post('/ojeador/simulacion/seguimiento/:id', soloOjeador, O.requiereVerificado, w(S.seguir));
 router.delete('/ojeador/simulacion/seguimiento/:id', soloOjeador, O.requiereVerificado, w(S.dejar));
 
+// Panel principal: búsqueda, recomendaciones, ficha con historial, procesos, novedades, plantilla del club, comparación y costos
+const P = require('../controllers/panel');
+const v = [soloOjeador, O.requiereVerificado];
+router.get('/ojeador/panel', v, w(P.panel));
+router.get('/ojeador/busqueda', v, w(P.busqueda));
+router.put('/ojeador/busqueda', v, w(P.guardarBusqueda));
+router.get('/ojeador/recomendados', v, w(P.recomendados));
+router.get('/ojeador/ficha/:id', v, w(P.ficha));
+router.post('/ojeador/ficha/:id/observaciones', v, w(P.observar));
+router.get('/ojeador/procesos', v, w(P.procesos));
+router.put('/ojeador/procesos/:id', v, w(P.cambiarProceso));
+router.get('/ojeador/novedades', v, w(P.novedades));
+router.post('/ojeador/novedades/leidas', v, w(P.leerNovedades));
+router.get('/ojeador/plantilla', v, w(P.plantilla));
+router.get('/ojeador/comparar/:id', v, w(P.comparar));
+router.post('/ojeador/comparaciones', v, w(P.guardarComparacion));
+router.put('/ojeador/escenarios', v, w(P.guardarEscenario));
+
 module.exports = router;

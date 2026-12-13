@@ -11,7 +11,9 @@
     "seed:demo": "node scripts/seed-demo.js",
     "importar:nomina": "node scripts/importar-nomina.js",
     "seed:ojeadores": "node scripts/seed-ojeadores-demo.js",
-    "simular": "node scripts/simular.js"
+    "simular": "node scripts/simular.js",
+    "seed:clubes": "node scripts/seed-ojeadores-clubes.js",
+    "importar:plantilla": "node scripts/importar-plantilla.js"
   },
   "dependencies": {
     "express": "^4.19.2",
