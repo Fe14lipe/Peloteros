@@ -23,6 +23,7 @@
     .mesnav { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .mesnav h2 { margin: 0; flex: 1; font-size: 20px; text-transform: capitalize; }
     .mesnav button { min-width: 44px; }
+    .mesnav button:disabled { opacity: .35; cursor: default; }
     .rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
     .dsem { font-size: 12px; color: var(--suave); text-transform: uppercase; padding: 0 6px 4px; }
     .dia { position: relative; min-height: 104px; min-width: 0; padding: 6px 7px; border-radius: 6px; background: var(--superficie); border: 1px solid var(--borde); color: var(--texto); text-align: left; font: inherit; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
@@ -101,7 +102,6 @@
 <main class="cal-main">
   <div class="cal-cab">
     <h1>Calendario</h1>
-    <label class="campo" style="margin:0">Temporada <select id="selTemporada" aria-label="Temporada simulada"></select></label>
     <span class="chip" id="estadoTemp"></span>
     <div class="cats" role="group" aria-label="Categoría"><button class="btn btn-2" type="button" data-cat="maxima" aria-pressed="true">Máxima</button><button class="btn btn-2" type="button" data-cat="primera" aria-pressed="false">Primera</button></div>
   </div>
@@ -113,7 +113,6 @@
       <div class="mesnav">
         <button class="btn btn-2" type="button" id="mesAnt" aria-label="Mes anterior">‹</button>
         <h2 id="tituloMes" aria-live="polite"></h2>
-        <select id="selAnio" aria-label="Año"></select>
         <button class="btn btn-2" type="button" id="mesSig" aria-label="Mes siguiente">›</button>
       </div>
       <div class="rejilla" id="semana" aria-hidden="true"></div>

@@ -45,9 +45,7 @@
     temporadas = await api('/api/admin/simulacion/temporadas');
     const actual = temporadas.find((t) => t.en_curso) ?? temporadas[0];
     const estado = (t) => (t.programada ? 'programada' : t.en_curso ? (t.jugadas ? `en curso, jornada ${t.jugadas} de ${t.jornadas}` : 'sin empezar') : 'cerrada');
-    $('selTemporada').innerHTML = temporadas.map((t) => `<option value="${t.temporada}">${t.anio} · Temporada ${t.temporada} (${estado(t)})</option>`).join('');
-    $('selAnio').innerHTML = [...new Set(temporadas.map((t) => t.anio))].sort().map((a) => `<option>${a}</option>`).join('');
-    $('selTemporada').value = String(temporadas.some((t) => t.temporada === elegida) ? elegida : actual.temporada);
+    const n = temporadas.some((t) => t.temporada === elegida) ? elegida : actual.temporada;
     const cerradas = temporadas.filter((t) => !t.en_curso && !t.programada);
     $('historial').innerHTML = cerradas.length
       ? `<table><thead><tr><th>Año</th><th>Temporada</th><th>Campeón de Máxima</th><th>Campeón de Primera</th><th>Ascensos y descensos</th><th>Mejor joven promesa</th><th></th></tr></thead><tbody>${cerradas.map((t) => `
@@ -56,13 +54,11 @@
         <td>${t.promesa ? esc(t.promesa) : '<span class="nota">Vacante</span>'}</td>
         <td>${t.con_detalle ? `<button class="btn btn-2" type="button" data-ver="${t.temporada}">Ver</button>` : '<span class="nota">Cerrada antes de guardar el calendario</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="nota">Todavía no hay temporadas cerradas.</p>';
-    await cargarCalendario(Number($('selTemporada').value));
+    await cargarCalendario(n);
   }
 
   async function cargarCalendario(n, conservarMes = false) {
     datos = await api(`/api/admin/simulacion/calendario?temporada=${n}`);
-    $('selTemporada').value = String(n);
-    $('selAnio').value = String(datos.anio);
     indexar();
     if (!conservarMes || !mes) irAProxima();
     pintarTodo();
@@ -79,7 +75,10 @@
   function pintarTodo() {
     const t = datos;
     const terminada = t.jornadas && t.jornada >= t.total;
-    $('estadoTemp').textContent = t.programada ? 'Programada · aún no se juega' : t.sin_detalle ? 'Cerrada · sin calendario guardado' : t.cerrada ? `Cerrada · campeón ${t.campeon}` : t.jornada === 0 ? 'Sin empezar' : terminada ? 'Terminada' : `En curso · jornada ${t.jornada} de ${t.total}`;
+    $('estadoTemp').textContent = `${t.anio} · Temporada ${t.temporada} · ` + (t.programada ? 'Programada · aún no se juega' : t.sin_detalle ? 'Cerrada · sin calendario guardado' : t.cerrada ? `Cerrada · campeón ${t.campeon}` : t.jornada === 0 ? 'Sin empezar' : terminada ? 'Terminada' : `En curso · jornada ${t.jornada} de ${t.total}`);
+    // Meses seguidos de una temporada a la siguiente: las flechas solo se paran donde no hay más temporadas
+    const hay = (d) => { const f = new Date(Date.UTC(mes?.y ?? t.anio, (mes?.m ?? 0) + d, 1)); return temporadas.some((x) => x.anio === f.getUTCFullYear()); };
+    $('mesAnt').disabled = !hay(-1); $('mesSig').disabled = !hay(1);
     document.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
     $('catTitulo').textContent = CAT[cat];
     $('estadoTemp').className = `chip ${t.programada ? 'programado' : t.cerrada ? 'simulado' : 'pendiente'}`;
@@ -250,16 +249,20 @@
     $('dia').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   $('dia').addEventListener('click', (ev) => { const b = ev.target.closest('[data-jornada]'); if (b) abrirPartido(b.dataset.jornada, b.dataset.indice).catch(() => {}); });
-  const moverMes = (d) => { const f = new Date(Date.UTC(mes.y, mes.m + d, 1)); mes = { y: f.getUTCFullYear(), m: f.getUTCMonth() }; pintarMes(); $('mesGrande').textContent = MESES[mes.m]; };
+  // Al pasar de diciembre a enero (o al revés) se carga sola la temporada de ese año: no hay que elegirla
+  async function moverMes(d) {
+    const f = new Date(Date.UTC(mes.y, mes.m + d, 1)), t = temporadas.find((x) => x.anio === f.getUTCFullYear());
+    if (!t) return;
+    mes = { y: f.getUTCFullYear(), m: f.getUTCMonth() };
+    if (t.temporada !== datos.temporada) { diaSel = null; await cargarCalendario(t.temporada, true); } else pintarTodo();
+  }
   document.querySelector('.cats').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-cat]');
     if (!b || b.dataset.cat === cat) return;
     cat = b.dataset.cat; indexar(); irAProxima(); pintarTodo();
   });
-  $('mesAnt').addEventListener('click', () => moverMes(-1));
-  $('mesSig').addEventListener('click', () => moverMes(1));
-  $('selAnio').addEventListener('change', () => { const t = temporadas.find((x) => x.anio === Number($('selAnio').value)); if (t) cargarCalendario(t.temporada).catch(() => {}); });
-  $('selTemporada').addEventListener('change', () => cargarCalendario(Number($('selTemporada').value)).catch(() => {}));
+  $('mesAnt').addEventListener('click', () => moverMes(-1).catch(() => {}));
+  $('mesSig').addEventListener('click', () => moverMes(1).catch(() => {}));
   $('historial').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) { cargarCalendario(Number(b.dataset.ver)).catch(() => {}); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
   const avanzar = (completa) => async () => {
     if (completa && !confirm(`Se simularán las ${datos.total - datos.jornada} jornadas que faltan de la temporada ${datos.temporada}. ¿Continuar?`)) return;
