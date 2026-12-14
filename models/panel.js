@@ -40,7 +40,11 @@ exports.cambiarProceso = async (u, jugadorId, estado, nota) => {
 exports.clubDe = (u) => uno('SELECT c.id, c.nombre FROM perfiles_ojeador po JOIN clubes c ON c.id = po.club_id WHERE po.usuario_id = $1', [u]);
 exports.plantilla = (clubId) => q(
   `SELECT id, nombre, posicion, funcion, edad, competicion, temporada, periodo, partidos, minutos, titularidades, goles, asistencias, fuente, ficticio
-   FROM plantilla_club WHERE club_id = $1 ORDER BY posicion, nombre`, [clubId]);
+   FROM plantilla_club p WHERE club_id = $1
+     -- Con plantilla real importada se ocultan los referentes ficticios y las temporadas anteriores
+     AND CASE WHEN EXISTS (SELECT 1 FROM plantilla_club r WHERE r.club_id = $1 AND NOT r.ficticio)
+       THEN NOT ficticio AND temporada = (SELECT max(temporada) FROM plantilla_club r WHERE r.club_id = $1 AND NOT r.ficticio) ELSE true END
+   ORDER BY posicion, nombre`, [clubId]);
 
 // --- Escenarios económicos ---
 exports.escenarios = (u) => q(

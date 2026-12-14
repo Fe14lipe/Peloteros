@@ -8,7 +8,7 @@
 
   const fila = (p) => `<article class="pt">
     <div class="pt-cruce">${escudo(p.local, p.local_logo)}<strong>${esc(p.local)}</strong><span class="pt-res">${p.marcador ? `${p.marcador[0]} - ${p.marcador[1]}` : 'vs'}</span><strong>${esc(p.visita)}</strong>${escudo(p.visita, p.visita_logo)}</div>
-    <p class="nota">${p.sim ? '<span class="demo">Simulado</span> ' : ''}${esc(p.cuando)}</p>
+    <p class="nota">${p.sim ? '<span class="demo" title="Simulado" aria-label="Simulado">S</span> ' : ''}${esc(p.cuando)}</p>
     <div class="pt-acc">${p.acciones}</div></article>`;
 
   function real(t) {

@@ -13,7 +13,9 @@
     "seed:ojeadores": "node scripts/seed-ojeadores-demo.js",
     "simular": "node scripts/simular.js",
     "seed:clubes": "node scripts/seed-ojeadores-clubes.js",
-    "importar:plantilla": "node scripts/importar-plantilla.js"
+    "importar:plantilla": "node scripts/importar-plantilla.js",
+    "importar:plantillas": "node scripts/importar-plantillas-espn.js",
+    "sim:reiniciar": "node scripts/reiniciar-simulacion.js"
   },
   "dependencies": {
     "express": "^4.19.2",

@@ -32,7 +32,7 @@
   if (!r.ok) { caja.innerHTML = `<p class="mensaje">${esc(d.error)}</p>`; return; }
   document.title = `${d.local.nombre} vs ${d.visita.nombre} · Simulación ${d.anio} · Peloteros`;
   caja.innerHTML = `<h1 style="margin-top:0;font-size:20px">Temporada simulada ${d.anio} · Jornada ${d.jornada}</h1>
-    <p class="nota">${esc(d.fecha)} · Temporada ${d.temporada}${d.cerrada ? ' (cerrada)' : ''} · <span style="color:var(--aviso)">Simulado</span></p>
+    <p class="nota">${esc(d.fecha)} · Temporada ${d.temporada}${d.cerrada ? ' (cerrada)' : ''} · <span style="color:var(--aviso)" title="Simulado" aria-label="Simulado">S</span></p>
     <div class="cruce">${lado(d.local)}<span class="marcador">${d.marcador ? `${d.marcador[0]} - ${d.marcador[1]}` : 'vs'}</span>${lado(d.visita)}</div>
     ${d.cancha ? `<p>${esc(d.cancha)} <span class="nota">(estadio asignado por la simulación)</span>${d.ubicacion_url ? ` · <a href="${esc(d.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>` : ''}</p>` : ''}
     <div class="pantalla"><p>Sin transmisión: el resultado ${d.marcador ? 'lo generó' : 'lo generará'} el simulador de Peloteros.</p></div>

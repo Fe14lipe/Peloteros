@@ -21,18 +21,33 @@ function atributosConMedia(posicion, objetivo, rng) {
   return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(acotar(v + ajuste, 20, 95))]));
 }
 
-// Juveniles que ingresan a cada equipo al empezar la temporada: de 1 a 3 por equipo, de 15 a 17 años
+const COMUNES = ESTRELLAS.filter((x) => x[0] <= 3);
+// Juveniles que ingresan al empezar la temporada, de 15 a 17 años: de 1 a 3 comunes (1 a 3 estrellas) por equipo, más una
+// camada de 4 o 5 PROMESAS (4 o 5 estrellas) repartida en PAREJAS de la misma posición en equipos distintos, para compararlas.
 function ingreso({ equipos, temporada, fechaInicio, semilla, nombresUsados = new Set() }) {
   const rng = crearRng(`${semilla}|cantera|${temporada}`);
   const usados = new Set([...nombresUsados].map((n) => n.toLowerCase()));
-  const nuevos = [];
+  const plan = [];
   for (const e of equipos) {
     const cuantos = rng.ponderado([1, 2, 3], (n) => ({ 1: 0.5, 2: 0.35, 3: 0.15 })[n]);
-    for (let i = 0; i < cuantos; i++) {
-      const [estrellas, , pmin, pmax] = rng.ponderado(ESTRELLAS, (x) => x[1]);
+    for (let i = 0; i < cuantos; i++) plan.push({ e, estrella: rng.ponderado(COMUNES, (x) => x[1]), posicion: rng.ponderado(POSICIONES, (x) => x[1])[0] });
+  }
+  if (equipos.length >= 2) {
+    const camada = rng.entero(4, 5), resto = ['DEF', 'MED', 'DEL'], posiciones = [0, 1, 2].map(() => resto.splice(rng.entero(0, resto.length - 1), 1)[0]);
+    for (let k = 0; k < camada; k += 2) {
+      const libres = [...equipos];
+      for (let i = k; i < Math.min(k + 2, camada); i++) {
+        const e = libres.splice(rng.entero(0, libres.length - 1), 1)[0];
+        plan.push({ e, estrella: ESTRELLAS[rng.prob(0.25) ? 4 : 3], posicion: posiciones[k / 2] });
+      }
+    }
+  }
+  const nuevos = [];
+  for (const { e, estrella, posicion } of plan) {
+    {
+      const [estrellas, , pmin, pmax] = estrella;
       const potencial = rng.entero(pmin, pmax);
       const edad = rng.entero(15, 17);
-      const posicion = rng.ponderado(POSICIONES, (x) => x[1])[0];
       // Más joven = más lejos de su techo
       const inicial = Math.max(42, potencial - (12 + (17 - edad) * 3 + rng.entero(0, 6)));
       let nombre;

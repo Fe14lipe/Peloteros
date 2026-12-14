@@ -146,18 +146,18 @@
         <div class="cabecera-eq">${escudo(e.nombre, e.logo, 'g')}<div class="datos"><h1>${esc(e.nombre)}</h1><p class="nota">${esc(e.sigla)}${e.fundado ? ` · fundado en ${esc(e.fundado)}` : ''}${e.archivado ? ' · <span class="etiqueta no">Archivado</span>' : ''}</p>
           <div class="modo" role="group" aria-label="Competición"><button data-accion="modo" data-id="real" aria-pressed="${!sim}">Liga real</button><button data-accion="modo" data-id="sim" aria-pressed="${sim}">Simulación</button></div></div>
           <div class="botones"><button class="btn btn-2" data-accion="editar">Editar equipo</button><a class="btn btn-2" href="#jugadores/${e.id}">Plantilla</a><button class="btn ${e.archivado ? 'btn-2' : 'btn-peligro'}" data-accion="archivar">${e.archivado ? 'Reactivar' : 'Archivar'}</button></div></div>
-        <p class="nota">${sim ? '<span class="etiqueta sim">Simulado</span> ' : '<span class="etiqueta ok">Datos oficiales importados</span> '}${esc(d.etiqueta)}</p>`;
+        <p class="nota">${sim ? '<span class="etiqueta sim" title="Simulado" aria-label="Simulado">S</span> ' : '<span class="etiqueta ok">Datos oficiales importados</span> '}${esc(d.etiqueta)}</p>`;
       if (sim && !d.participa) return cab + vacio('Este equipo no participa en la temporada simulada actual.') + bloquesComunes(d);
       const kpis = `<div class="kpis">${kpi(d.activos, 'Jugadores', sim ? 'en la temporada simulada' : 'activos')}${kpi(r ? `${r.posicion}º` : '—', 'Posición', r ? `de ${r.de} · ${r.pts} pts` : 'Sin tabla')}${kpi(r ? r.pj : 0, 'Partidos', r ? `${r.g} G · ${r.e} E · ${r.p} P` : '')}${kpi(copas.length, 'Copas simuladas', copas.length ? copas.map((c) => c.anio).join(', ') : 'Ninguna todavía')}</div>`;
       const partidos = `<div class="dos">${caja('Último partido', d.ultimo ? partidoMini(sim ? { ...d.ultimo, pie: `Jornada ${d.ultimo.jornada} · ${d.ultimo.fecha}` } : real(d.ultimo)) : vacio('Sin partidos jugados.'))}
         ${caja('Próximo partido', d.proximo ? partidoMini(sim ? { ...d.proximo, pie: `Jornada ${d.proximo.jornada} · ${d.proximo.fecha}` } : real(d.proximo)) : vacio(sim ? 'La temporada simulada terminó.' : 'No hay un próximo partido publicado.'), ` <a class="nota" href="${sim ? '/admin/calendario' : '#partidos'}">· ${sim ? 'calendario' : 'todos'}</a>`)}</div>`;
-      const evol = caja(`Evolución por jornada ${sim ? '<span class="etiqueta sim">Simulado</span>' : ''}`, graficoPuntos(d.evolucion));
+      const evol = caja(`Evolución por jornada ${sim ? '<span class="etiqueta sim" title="Simulado" aria-label="Simulado">S</span>' : ''}`, graficoPuntos(d.evolucion));
       const top = (l) => l.slice(0, 10);
       const jug = sim
         ? tabla([['Jugador'], ['Pos.'], ['PJ', 1], ['Min.', 1], ['Goles', 1], ['Asist.', 1], ['TA', 1], ['TR', 1]], top(d.jugadores).map((j) => [`${esc(j.nombre)}${j.cantera ? ` <span class="etiqueta sim" title="Cantera ficticia">${'★'.repeat(j.cantera)}</span>` : ''}`, posicion(j.posicion), j.pj, j.minutos, j.goles, j.asistencias, j.amarillas, j.rojas]), 'Sin jugadores en la temporada simulada.')
         : tabla([['Jugador'], ['Pos.'], ['Fichas', 1], ['Goles', 1], ['TA', 1], ['TR', 1]], top(d.jugadores.filter((j) => !j.archivado)).map((j) => [esc(j.nombre), posicion(j.posicion), j.fichas, j.goles, j.amarillas, j.rojas]), 'Sin jugadores activos.')
           + '<p class="nota">Fichas = partidos en los que la liga registró su ficha. La liga no publica minutos ni asistencias.</p>';
-      return cab + kpis + partidos + evol + caja(`Estadísticas de jugadores ${sim ? '<span class="etiqueta sim">Simulado</span>' : ''}`, `${jug}<p class="pie-caja"><a href="#jugadores/${e.id}">Plantilla completa (${d.activos}) →</a></p>`, ' <span class="nota">· los 10 primeros</span>') + bloquesComunes(d);
+      return cab + kpis + partidos + evol + caja(`Estadísticas de jugadores ${sim ? '<span class="etiqueta sim" title="Simulado" aria-label="Simulado">S</span>' : ''}`, `${jug}<p class="pie-caja"><a href="#jugadores/${e.id}">Plantilla completa (${d.activos}) →</a></p>`, ' <span class="nota">· los 10 primeros</span>') + bloquesComunes(d);
     },
 
     async jugadores(id) {
@@ -259,7 +259,7 @@
       acciones = {};
       return cabecera('Temporadas', '<a class="btn" href="/admin/calendario">Calendario y simulación</a>')
         + caja('Liga real <span class="etiqueta ok">Oficial</span>', tabla([['Temporada'], ['Partidos'], ['Campeón'], ['']], [[`2026 · Máxima (Segunda Etapa en juego)`, `${d.real.jugados} de ${d.real.partidos} con resultado`, '<span class="nota">Sin campeón registrado</span>', '<a href="#partidos">Partidos</a>']]))
-        + caja('Temporadas simuladas <span class="etiqueta sim">Simulado</span>', tabla([['Año'], ['Estado'], ['Jornadas', 1], ['Campeón'], ['Mejor joven promesa'], ['']], sim.map((t) => [
+        + caja('Temporadas simuladas <span class="etiqueta sim" title="Simulado" aria-label="Simulado">S</span>', tabla([['Año'], ['Estado'], ['Jornadas', 1], ['Campeón'], ['Mejor joven promesa'], ['']], sim.map((t) => [
           `${t.anio} <small class="nota">(T${t.temporada})</small>`, t.en_curso ? `En curso · jornada ${t.jugadas}` : `Cerrada ${t.cerrada_en ? new Date(t.cerrada_en).toLocaleDateString('es-EC') : ''}`, t.jornadas,
           t.campeon ? `🏆 ${esc(t.campeon)}` : '—', esc(t.promesa ?? '—'), t.con_detalle ? `<a href="/admin/calendario?temporada=${t.temporada}">Ver</a>` : '']), 'Aún no hay temporadas simuladas.'))
         + '<p class="nota">Cada temporada simulada cerrada suma una copa simulada a su campeón (se ve en el dashboard del equipo). No son títulos oficiales.</p>';
@@ -296,7 +296,7 @@
       const abiertas = lista.filter((s) => s.estado !== 'cerrada');
       const pinta = (s) => {
         const sig = ORDEN[ORDEN.indexOf(s.estado) + 1];
-        return `<article class="item"><strong>#${s.id} · ${esc(s.equipo)}${s.ambito === 'sim' ? ' <span class="etiqueta sim">Simulado</span>' : ''} · <span class="etiqueta">${NOMBRE[s.estado]}</span></strong>
+        return `<article class="item"><strong>#${s.id} · ${esc(s.equipo)}${s.ambito === 'sim' ? ' <span class="etiqueta sim" title="Simulado" aria-label="Simulado">S</span>' : ''} · <span class="etiqueta">${NOMBRE[s.estado]}</span></strong>
           <span>Ojeador: ${esc(s.ojeador)} · Jugadores: ${esc(s.jugadores.map((j) => j.nombre).join(', '))}</span>
           <span class="nota">Motivo: ${esc(s.motivo)} · fecha propuesta ${esc(s.fecha_propuesta)}${s.mensaje ? ` · “${esc(s.mensaje)}”` : ''}</span>
           <span class="nota">${s.representantes ? `Representante registrado: ${esc(s.representantes)} (la gestión con el equipo se hace fuera de la plataforma)` : 'Sin canal configurado con el equipo: la solicitud está registrada para gestión administrativa. No se ha enviado ningún mensaje.'}</span>
@@ -324,7 +324,7 @@
     return `<div class="dos">${caja('Visitas por mes <span class="etiqueta">Plataforma</span>', graficoMeses(d.actividad.meses))}
       ${caja('Partidos más visitados', top.length ? tabla([['Partido'], ['Visitas', 1], ['Clics', 1]], top.map((p) => [`${esc(p.local)} ${p.goles_local != null ? `${p.goles_local}-${p.goles_visita}` : 'vs'} ${esc(p.visita)}<br><small class="nota">${esc(p.fecha ?? '')}</small>`, p.visitas, p.clics]))
         + '<p class="nota">Clic = alguien pulsó “Ver transmisión”; no indica que haya visto el video.</p>' : vacio('Todavía no hay visitas a sus partidos.'))}</div>
-      <div class="dos">${caja('Copas', `<div class="copas">${d.copas.simuladas.map((c) => `<span class="etiqueta sim">🏆 ${c.anio} · simulada</span>`).join('') || '<span class="nota">Ninguna copa simulada todavía.</span>'}</div><p class="nota" style="margin-top:8px">Títulos oficiales: sin registros (la liga no publica un historial de campeones).</p>`)}
+      <div class="dos">${caja('Copas', `<div class="copas">${d.copas.simuladas.map((c) => `<span class="etiqueta sim">🏆 ${c.anio} · S</span>`).join('') || '<span class="nota">Ninguna copa simulada todavía.</span>'}</div><p class="nota" style="margin-top:8px">Títulos oficiales: sin registros (la liga no publica un historial de campeones).</p>`)}
       ${caja('Comentarios del público', vacio('El portal aún no permite comentarios sobre equipos o partidos, así que no hay comentarios que mostrar.'))}</div>`;
   }
 

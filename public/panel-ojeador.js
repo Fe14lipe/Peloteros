@@ -6,7 +6,7 @@
   const COMP = { encaje: 'Encaje con la búsqueda', rendimiento: 'Rendimiento observado', potencial: 'Potencial estimado', datos: 'Suficiencia de datos',
     disponibilidad: 'Disponibilidad', economia: 'Viabilidad económica', observaciones: 'Observaciones de conducta' };
   const ASPECTO = { puntualidad: 'Puntualidad en una prueba', instrucciones: 'Cumplimiento de instrucciones', comunicacion: 'Comunicación en cancha', colaboracion: 'Colaboración observada', disciplina: 'Disciplina deportiva' };
-  const CLASE = { real: 'Real', simulado: 'Simulado', proceso: 'Proceso (privado)', observacion: 'Observación (privada)' };
+  const CLASE = { real: 'Real', simulado: 'S', proceso: 'Proceso (privado)', observacion: 'Observación (privada)' };
   const sin = (t = 'Sin dato') => `<span class="sin">${t}</span>`;
   const n = (v) => (v == null ? sin() : esc(String(v).replace('.', ',')));
   const fecha = (f) => (f ? new Date(f).toLocaleDateString('es-EC', { dateStyle: 'medium', timeZone: 'UTC' }) : '');
@@ -84,12 +84,12 @@
           <div class="perfil-etiqueta">INFORME DEL JUGADOR <span>· PELOTEROS SCOUTING</span></div>
           <div class="perfil-identidad">
             <div><p class="perfil-posicion">${esc(POS[j.posicion] || j.posicion)}</p><h2>${esc(j.nombre)}</h2>
-              <p class="perfil-equipo">${j.logo ? `<img src="${esc(j.logo)}" alt="Escudo de ${esc(j.equipo)}">` : ''}${esc(j.equipo)} · ${j.edad != null ? `<span title="${esc(j.edad_ficticia ? `Edad del escenario ficticio al ${j.edad_fecha}` : j.edad_estimada ? 'Estimada: se conoce su edad en una fecha, no su cumpleaños (puede diferir en un año)' : `Edad al ${j.edad_fecha}`)}">${j.edad_estimada ? '≈' : ''}${n(j.edad)} años${j.edad_estimada ? ' (estimada)' : ''}${j.edad_ficticia ? ' <span class="demo">ficticia</span>' : ''}</span>` : sin('Edad desconocida')}</p></div>
-            <div class="perfil-indice" title="${esc(ev?.indice != null ? 'Calculado con actuaciones simuladas' : ev?.motivo_estado || 'Sin evaluación: faltan datos')}"><strong>${ev?.indice != null ? n(ev.indice) : '—'}</strong><span>Índice de promesa</span><span class="demo">simulado</span></div>
+              <p class="perfil-equipo">${j.logo ? `<img src="${esc(j.logo)}" alt="Escudo de ${esc(j.equipo)}">` : ''}${esc(j.equipo)} · ${j.edad != null ? `<span title="${esc(j.edad_ficticia ? `Edad del escenario ficticio al ${j.edad_fecha}` : j.edad_estimada ? 'Estimada: se conoce su edad en una fecha, no su cumpleaños (puede diferir en un año)' : `Edad al ${j.edad_fecha}`)}">${j.edad_estimada ? '≈' : ''}${n(j.edad)} años${j.edad_estimada ? ' (estimada)' : ''}${j.edad_ficticia ? ' <span class="demo" title="Ficticia" aria-label="Ficticia">F</span>' : ''}</span>` : sin('Edad desconocida')}</p></div>
+            <div class="perfil-indice" title="${esc(ev?.indice != null ? 'Calculado con actuaciones simuladas' : ev?.motivo_estado || 'Sin evaluación: faltan datos')}"><strong>${ev?.indice != null ? n(ev.indice) : '—'}</strong><span>Índice de promesa</span><span class="demo" title="Simulado" aria-label="Simulado">S</span></div>
           </div>
-          ${j.cantera ? `<p><span class="t" title="Juvenil inventado por el simulador">Cantera ficticia ${'★'.repeat(j.cantera.estrellas)}${'☆'.repeat(5 - j.cantera.estrellas)} · media ${n(j.cantera.media)}</span></p>` : ''}
+          ${j.cantera ? `<p><span class="t" title="Juvenil inventado por el simulador">Cantera F ${'★'.repeat(j.cantera.estrellas)}${'☆'.repeat(5 - j.cantera.estrellas)} · media ${n(j.cantera.media)}</span></p>` : ''}
           ${pv.proceso ? `<p><span class="t">${esc(ESTADO[pv.proceso.estado] || pv.proceso.estado)}</span></p>` : ''}
-          <p class="perfil-titulo-metricas">${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span>${s?.fecha ? ` · al ${esc(s.fecha)}: ${s.edad ? `${s.edad.estimada ? '≈' : ''}${n(s.edad.valor)} años` : 'edad desconocida'}` : ''}</p>
+          <p class="perfil-titulo-metricas">${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo" title="Simulado" aria-label="Simulado">S</span>${s?.fecha ? ` · al ${esc(s.fecha)}: ${s.edad ? `${s.edad.estimada ? '≈' : ''}${n(s.edad.valor)} años` : 'edad desconocida'}` : ''}</p>
           <div class="perfil-metricas" aria-label="Estadísticas de la temporada simulada">
             ${[['Partidos', s?.estadisticas?.pj], ['Minutos', s?.estadisticas?.minutos], ['Goles', s?.estadisticas?.goles], ['Asistencias', s?.estadisticas?.asistencias], ['Amarillas', s?.estadisticas?.amarillas], ['Rojas', s?.estadisticas?.rojas]].map(([label, valor]) => `<div><span>${label}</span><strong>${valor == null ? '—' : n(valor)}</strong></div>`).join('')}
           </div>
@@ -99,7 +99,7 @@
       <details class="plegable" data-k="evaluacion"><summary>Evaluación y recomendación</summary>
       <div class="dos">
         <div>
-          <h3>${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo">simulado</span></h3>
+          <h3>${s ? esc(s.etiqueta) : 'Temporada simulada'} <span class="demo" title="Simulado" aria-label="Simulado">S</span></h3>
           ${s?.estadisticas ? `<p>${s.estadisticas.pj} partidos · ${s.estadisticas.minutos} min · ${s.estadisticas.goles} goles · ${s.estadisticas.asistencias} asistencias · ${s.estadisticas.amarillas} amarillas · ${s.estadisticas.rojas} rojas</p>
             <p>${s.disponibilidad.lesion ? `Lesionado (simulado): ${s.disponibilidad.lesion} jornada(s)` : s.disponibilidad.sancion ? `Suspendido (simulado): ${s.disponibilidad.sancion} partido(s)` : 'Disponible'}</p>` : '<p class="nota">Sin jornadas simuladas.</p>'}
           ${ev ? `<p>Evaluación <strong>${esc(ev.estado)}</strong>${ev.motivo_estado ? ` (${esc(ev.motivo_estado)})` : ''} · rendimiento ${n(ev.rendimiento)} · índice de promesa ${ev.indice != null ? n(ev.indice) : sin('sin índice')} · confianza ${ev.confianza ? esc(ev.confianza.nivel) : sin()}</p>
@@ -182,10 +182,11 @@
 
   async function selectorPlantilla(grupo) {
     const p = await api('/api/ojeador/plantilla');
-    const propios = p.jugadores.filter((x) => x.posicion === grupo);
+    // Los de más partidos primero; se marcan los dos primeros para no comparar con toda la línea a la vez
+    const propios = p.jugadores.filter((x) => x.posicion === grupo).sort((x, y) => (y.partidos ?? -1) - (x.partidos ?? -1));
     $('plantillaSel').innerHTML = !p.club ? '<p class="nota">Tu cuenta no tiene club asignado.</p>'
       : propios.length ? `<p class="nota">Jugadores de ${esc(p.club.nombre)} en una posición equivalente (${esc(POS[grupo] || grupo)}):</p>
-        <div class="fila">${propios.map((x) => `<label class="chk"><input type="checkbox" data-ref="${x.id}" checked> ${esc(x.nombre)}${x.ficticio ? ' <span class="t">ficticio</span>' : ''}</label>`).join('')}
+        <div class="fila">${propios.map((x, i) => `<label class="chk"><input type="checkbox" data-ref="${x.id}"${i < 2 ? ' checked' : ''}> ${esc(x.nombre)}${x.partidos != null ? ` <span class="nota">${x.partidos} PJ · ${x.goles ?? 0} G</span>` : ''}${x.ficticio ? ' <span class="t" title="Referente ficticio">F</span>' : ''}</label>`).join('')}
         <button class="linea" id="comparar">Comparar</button></div>`
         : `<p class="nota">No hay jugadores de ${esc(p.club.nombre)} cargados para esa posición. Importa la plantilla con su fuente (CSV).</p>`;
   }

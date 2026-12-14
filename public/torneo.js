@@ -32,7 +32,7 @@
   const N = 'num', O = 'num oculta-movil';
   // Cantera FICTICIA del modo carrera: se marca siempre para no confundirla con jugadores reales
   const estrellas = (n) => `<span class="estrellas" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<span class="vacias">${'☆'.repeat(5 - n)}</span></span>`;
-  const marcaCantera = (j) => (j.cantera ? ` <span class="cantera" title="Juvenil ficticio de la cantera simulada">Cantera ficticia ${estrellas(j.cantera.estrellas)}</span>` : '');
+  const marcaCantera = (j) => (j.cantera ? ` <span class="cantera" title="Juvenil ficticio de la cantera simulada">Cantera F ${estrellas(j.cantera.estrellas)}</span>` : '');
   const posiciones = (filas) => tabla([['#'], ['Equipo'], ['PJ', N], ['G', O], ['E', O], ['P', O], ['GF', O], ['GC', O], ['DG', N], ['Pts', N]],
     filas.map((t, i) => [i + 1, equipoLink(t.ruta, t.nombre, t.logo), t.pj, t.g, t.e, t.p, t.gf, t.gc, t.dg, `<strong>${t.pts}</strong>`]));
   const resumenPosiciones = (filas, ruta) => `${tabla([['#'], ['Equipo'], ['Pts', N]], filas.slice(0, 5).map((t, i) => [i + 1, equipoLink(t.ruta, t.nombre, t.logo), t.pts]))}<p class="pie-caja"><a href="#${ruta}">Ver tabla completa →</a></p>`;
@@ -194,7 +194,7 @@
       const j = d.estadisticas.find((x) => x.id === id);
       if (!j) throw new Error('Ese jugador no forma parte de la temporada simulada');
       const k = j.cantera && await api(`/api/publico/cantera/${id}`);
-      const cantera = k ? caja(`Cantera ficticia ${estrellas(k.estrellas)}`, `${cifras([[k.edad, 'Edad (ficticia)'], [k.media, 'Media actual'], [k.estrellas, 'Estrellas'], [k.temporada_ingreso + 2026, 'Llegó en']])}
+      const cantera = k ? caja(`Cantera F ${estrellas(k.estrellas)}`, `${cifras([[k.edad, 'Edad (F)'], [k.media, 'Media actual'], [k.estrellas, 'Estrellas'], [k.temporada_ingreso + 2026, 'Llegó en']])}
           ${k.historial.length ? `<h3 class="fecha-titulo">Evolución por temporada</h3>${tabla([['Año'], ['Edad', N], ['Media', N], ['PJ', N], ['Min.', O], ['Goles', N], ['Asist.', O]],
             [...k.historial.map((h) => [h.anio, h.edad, `${h.media_inicio} → <strong>${h.media}</strong>`, h.pj, h.minutos, h.goles, h.asistencias]),
               [`${k.actual.anio} <span class="nota">(en curso)</span>`, k.edad, `<strong>${k.media}</strong>`, k.actual.pj, k.actual.minutos, k.actual.goles, k.actual.asistencias]])}` : ''}
@@ -238,7 +238,7 @@
       const quien = (id, n) => (id ? `<a href="#sim/jugador/${id}">${esc(n)}</a>` : esc(n));
       return { titulo: `${p.local} ${p.marcador[0]} - ${p.marcador[1]} ${p.visita}`, padre: ['sim/resultados', 'Resultados'], html:
         caja('', partido({ ...p, pie: `Temporada ${p.anio} · Jornada ${p.jornada} · ${esc(p.fecha)}` }))
-        + caja('Cancha y transmisión <span class="etiqueta-sim">Simulado</span>', `<div class="acciones-partido">${p.ubicacion_url ? `<a class="btn btn-2" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación · ${esc(p.cancha)}</a>` : ''}<a class="btn btn-2" href="${esc(p.demo)}">Referencia de demostración</a><span class="nota">${p.cancha ? `Estadio asignado por la simulación (${esc(p.cancha)}), no por la liga.` : 'Sin cancha asignada.'} Sin transmisión real.</span></div>`)
+        + caja('Cancha y transmisión <span class="etiqueta-sim" title="Simulado" aria-label="Simulado">S</span>', `<div class="acciones-partido">${p.ubicacion_url ? `<a class="btn btn-2" href="${esc(p.ubicacion_url)}" target="_blank" rel="noopener noreferrer">Ver ubicación · ${esc(p.cancha)}</a>` : ''}<a class="btn btn-2" href="${esc(p.demo)}">Referencia de demostración</a><span class="nota">${p.cancha ? `Estadio asignado por la simulación (${esc(p.cancha)}), no por la liga.` : 'Sin cancha asignada.'} Sin transmisión real.</span></div>`)
         + caja('Sucesos', tabla([['Min.', N], ['Suceso'], ['Jugador'], ['Equipo']], p.eventos.map((e) => [e.minuto, TIPO[e.tipo] ?? esc(e.tipo), `${quien(e.jugador_id, e.jugador)}${e.asistente ? ` (asiste ${esc(e.asistente)})` : ''}${e.entra ? ` → ${esc(e.entra)}` : ''}`, equipo(e.equipo, e.logo)])))
         + caja('Participaciones', tabla([['Jugador'], ['Equipo'], ['Min.', N], ['Goles', N], ['Asist.', O], ['TA', O], ['TR', O]], p.participaciones.map((x) => [`${quien(x.jugador_id, x.jugador)}${x.titular ? '' : ' <span class="nota">(suplente)</span>'}`, equipo(x.equipo, x.logo), x.minutos, x.goles, x.asistencias, x.amarillas, x.rojas]))) };
     },

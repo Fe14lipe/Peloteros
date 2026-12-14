@@ -6,10 +6,19 @@ const { media } = require('../services/atributos');
 
 const equipos = Array.from({ length: 12 }, (_, i) => ({ id: i + 1 }));
 
-test('ingreso: de 1 a 3 juveniles por equipo, 15 a 17 años, potencial acorde a sus estrellas', () => {
+test('ingreso: de 1 a 3 comunes por equipo más 4 o 5 promesas en parejas de la misma posición, 15 a 17 años', () => {
   const a = ingreso({ equipos, temporada: 2, fechaInicio: '2028-01-10', semilla: 'x', nombresUsados: new Set(['Kevin Tapia Loor']) });
   assert.deepStrictEqual(a, ingreso({ equipos, temporada: 2, fechaInicio: '2028-01-10', semilla: 'x', nombresUsados: new Set(['Kevin Tapia Loor']) })); // reproducible
-  for (const e of equipos) { const n = a.filter((j) => j.equipo_id === e.id).length; assert.ok(n >= 1 && n <= 3); }
+  for (const e of equipos) { const n = a.filter((j) => j.equipo_id === e.id && j.estrellas <= 3).length; assert.ok(n >= 1 && n <= 3); }
+  for (const t of [1, 2, 3, 4, 5]) {
+    const p = ingreso({ equipos, temporada: t, fechaInicio: '2028-01-10', semilla: 'x' }).filter((j) => j.estrellas >= 4);
+    assert.ok(p.length === 4 || p.length === 5, `camada de ${p.length}`);
+    for (const pos of new Set(p.map((j) => j.posicion))) {
+      const par = p.filter((j) => j.posicion === pos);
+      if (par.length === 2) assert.notStrictEqual(par[0].equipo_id, par[1].equipo_id); // dos opciones de equipos distintos
+    }
+    assert.ok(new Set(p.map((j) => j.posicion)).size <= 3 && p.filter((j, i) => p.findIndex((x) => x.posicion === j.posicion) === i).length >= 2);
+  }
   assert.strictEqual(new Set(a.map((j) => j.nombre)).size, a.length);
   assert.ok(!a.some((j) => j.nombre === 'Kevin Tapia Loor'));
   for (const j of a) {

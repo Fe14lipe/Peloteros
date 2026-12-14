@@ -180,6 +180,16 @@ npm start
 
 > El archivo `.env` está en `.gitignore` y nunca se sube al repositorio.
 
+7. Comandos de datos útiles:
+
+   | Comando | Qué hace |
+   |---|---|
+   | `npm run importar:plantillas` | Descarga de la API pública de ESPN las plantillas reales de la LigaPro de los cinco clubes de los ojeadores (LDU, IDV, Barcelona, Emelec y Aucas), con partidos, titularidades, goles, asistencias, edad y fuente. ESPN no publica minutos: quedan vacíos y el comparador no calcula tasas por 90. Con plantilla real cargada, los referentes ficticios dejan de mostrarse. Admite un año: `npm run importar:plantillas -- 2025`. |
+   | `npm run sim:reiniciar` | Deja la temporada simulada en cero: borra temporadas, copas, cantera ficticia, alertas y novedades de la simulación. La liga real no se toca. Solo en la base local. |
+   | `npm run sim:reiniciar -- --ojeadores` | Además borra la actividad de prueba de las cinco cuentas de demostración (procesos, notas, comparaciones, costos, seguimientos y solicitudes). Su «Mi búsqueda» se conserva. |
+
+   Cada temporada simulada recibe una **camada de 4 o 5 promesas** de la cantera ficticia (4 o 5 estrellas), en parejas de la misma posición y de equipos distintos, para compararlas entre sí; el resto de juveniles tiene de 1 a 3 estrellas.
+
 ## Deploy en Render
 
 1. Subir el repositorio a GitHub.

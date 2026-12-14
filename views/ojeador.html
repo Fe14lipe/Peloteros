@@ -235,7 +235,7 @@
   </section>
   <section class="box" id="informe" data-vista="descubrir" hidden tabindex="-1"></section>
   <section class="box" id="bSim" data-vista="descubrir" hidden>
-    <h2>Temporada simulada <span class="demo">Simulado</span></h2>
+    <h2>Temporada simulada <span class="demo" title="Simulado" aria-label="Simulado">S</span></h2>
     <p id="simEstado" class="nota"></p>
     <div class="fila" style="margin-top:10px">
       <select id="simFiltro" aria-label="Qué jugadores mostrar"><option value="pref">Según mis preferencias</option><option value="sigo">Los que sigo</option><option value="todos">Todos</option></select>
@@ -252,7 +252,7 @@
     <h1>Mis seguimientos</h1>
     <h3>Liga real</h3>
     <div id="seguimiento"><p class="nota">Cargando…</p></div>
-    <h3>Temporada simulada <span class="demo">Simulado</span></h3>
+    <h3>Temporada simulada <span class="demo" title="Simulado" aria-label="Simulado">S</span></h3>
     <div id="seguidosSim"><p class="nota">Cargando…</p></div>
     <h3>Preselección</h3>
     <div id="resPreseleccion"></div>
@@ -528,7 +528,7 @@
       if (ids[0] === ids[1]) { $('errComp').textContent = 'Elige dos jugadores distintos.'; return; }
       try {
         $('compResultado').innerHTML = fc().ambito.value === 'sim'
-          ? `<p class="nota"><span class="demo">Simulado</span> Datos de la temporada simulada.</p>${await window.tablaSim(ids)}`
+          ? `<p class="nota"><span class="demo" title="Simulado" aria-label="Simulado">S</span> Datos de la temporada simulada.</p>${await window.tablaSim(ids)}`
           : await window.tablaReal(ids);
         $('errComp').textContent = '';
       } catch (err) { $('errComp').textContent = err.message === '401' ? '' : err.message; }
