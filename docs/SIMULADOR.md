@@ -2,12 +2,14 @@
 
 Código: [`services/simulador.js`](../services/simulador.js), [`mundo.js`](../services/mundo.js), [`calendario.js`](../services/calendario.js), [`evolucion.js`](../services/evolucion.js), [`atributos.js`](../services/atributos.js), [`rng.js`](../services/rng.js) · Pruebas: [`tests/simulador.test.js`](../tests/simulador.test.js).
 
-> La temporada simulada usa los **equipos y plantillas reales de Máxima** (mismos ids, nombres y escudos) y genera sus **propios** resultados, eventos y estadísticas, que no corresponden al torneo oficial. Las probabilidades son **supuestos de diseño**, no datos científicos.
+> La temporada simulada usa los **equipos y plantillas reales de Máxima y Primera** (mismos ids, nombres y escudos) y genera sus **propios** resultados, eventos y estadísticas, que no corresponden al torneo oficial. Las probabilidades son **supuestos de diseño**, no datos científicos.
 
 ## Temporada con los equipos de la liga
 
 - [`crearMundoLiga`](../services/mundo.js) toma una **instantánea** de `equipos` y `jugadores` (con `origen_id`) al crear o reiniciar la temporada: los datos reales no se modifican y los cambios posteriores no alteran una temporada en curso.
-- Empieza en la jornada 0, con todo en cero. El número de jornadas sale de los equipos participantes (todos contra todos, 3 vueltas por defecto: 33 jornadas con 12 equipos, todos los domingos desde un domingo de enero distinto cada año).
+- Empieza en la jornada 0, con todo en cero. El número de jornadas sale de los equipos de cada división (todos contra todos, 3 vueltas por defecto: 33 jornadas en Máxima con 12 equipos y 27 en Primera con 10), cada fin de semana desde un domingo de enero distinto cada año. En cada jornada la mitad de los partidos va el sábado y la otra mitad el domingo.
+- **Divisiones**: la división simulada de cada equipo se guarda en el mundo (`mundo.divisiones`), separada de su categoría real (`equipos.categoria`). La primera temporada usa la categoría real; las siguientes, el resultado del playoff.
+- **Playoff**: al terminar las dos ligas se juegan dos jornadas más (ida en la cancha del equipo de Primera, vuelta en la de Máxima): 1.º de Primera vs 12.º de Máxima, 2.º vs 11.º y 3.º vs 10.º. Gana el global; si empata, penales (5 tiros y muerte súbita, con su propia semilla). El ganador juega la temporada siguiente en Máxima. Los cruces se fijan con la tabla final, así que el calendario programado de las temporadas futuras supone que no hay ascensos.
 - Los **atributos internos son sintéticos**: parámetros del escenario generados con la semilla, no evaluaciones reales de esas personas. Nunca se muestran.
 - Sin edad conocida no hay fecha de nacimiento, desarrollo, índice de promesa ni potencial. Esos jugadores solo pueden recibir alertas de **progresión de rendimiento**, y solo si el ojeador los sigue o no filtra por edad. Cada alerta dice «Actuaciones simuladas».
 - El escenario anterior, con equipos ficticios, queda **archivado** (migración `009`) con sus alertas, fuera de la navegación. `crearMundo` sigue existiendo para las pruebas del motor.

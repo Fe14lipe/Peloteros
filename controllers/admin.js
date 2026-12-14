@@ -40,7 +40,8 @@ exports.validarUbicacion = (valor) => {
 
 // --- Equipos ---
 function validarEquipo(b) {
-  const d = { nombre: texto(b.nombre, 81), sigla: texto(b.sigla, 11).toUpperCase(), fundado: b.fundado ? texto(b.fundado, 10) : null };
+  const d = { nombre: texto(b.nombre, 81), sigla: texto(b.sigla, 11).toUpperCase(), fundado: b.fundado ? texto(b.fundado, 10) : null, categoria: b.categoria ?? 'maxima' };
+  if (!['maxima', 'primera'].includes(d.categoria)) return { error: 'La categoría debe ser Máxima o Primera' };
   if (d.nombre.length < 3 || d.nombre.length > 80) return { error: 'El nombre debe tener entre 3 y 80 caracteres' };
   if (d.sigla.length < 2 || d.sigla.length > 4) return { error: 'La sigla debe tener entre 2 y 4 caracteres' };
   if (d.fundado && !/^\d{4}-\d{2}-\d{2}$/.test(d.fundado)) return { error: 'Fecha de fundación inválida' };
@@ -172,7 +173,7 @@ exports.tableroEquipo = async (req, res) => {
     copas: { simuladas: copas.map((c) => ({ temporada: c.temporada, anio: Sim.anioDe(c.temporada) })), oficiales: [] }, // la liga no publica títulos: sin registros
   };
   if (modo === 'real') {
-    const [plantilla, tabla, partidos] = await Promise.all([Admin.plantillaReal(id), Liga.posiciones(ETAPA), Admin.partidos(id)]);
+    const [plantilla, tabla, partidos] = await Promise.all([Admin.plantillaReal(id), Liga.posiciones(ETAPA, equipo.categoria), Admin.partidos(id)]); // tabla de su categoría
     const i = tabla.findIndex((t) => t.equipo_id === id), t = tabla[i];
     const jugados = partidos.filter((p) => p.goles_local != null);
     let acumulado = 0;
@@ -181,7 +182,7 @@ exports.tableroEquipo = async (req, res) => {
       acumulado += gf > gc ? 3 : gf === gc ? 1 : 0;
       return { etiqueta: `F${p.numero}`, fecha: p.fecha, puntos: acumulado, resultado: gf > gc ? 'G' : gf === gc ? 'E' : 'P' };
     });
-    return res.json({ ...comun, etiqueta: `Liga real · ${ETAPA}`,
+    return res.json({ ...comun, etiqueta: `Liga real · ${equipo.categoria === 'primera' ? 'Primera' : 'Máxima'} · ${ETAPA}`,
       resumen: t ? { posicion: i + 1, de: tabla.length, pts: t.pts, pj: t.pj, g: t.pg, e: t.pe, p: t.pp, gf: t.gf, gc: t.gc } : null,
       ultimo: jugados.at(-1) ?? null, proximo: partidos.find((p) => p.goles_local == null) ?? null,
       evolucion, jugadores: plantilla, activos: plantilla.filter((j) => !j.archivado).length });
@@ -189,16 +190,17 @@ exports.tableroEquipo = async (req, res) => {
   const e = await Sim.cargar(), m = e.mundo;
   const nombre = new Map(m.equipos.map((x) => [x.id, x]));
   if (!nombre.has(id)) return res.json({ ...comun, etiqueta: `Temporada simulada ${Sim.anioDe(e.temporada)}`, participa: false });
-  const tabla = m.partidos.length ? resumen(m).clasificacion : [];
+  const division = nombre.get(id).division ?? 'maxima'; // división de ESTA temporada simulada (puede no ser su categoría real)
+  const tabla = m.partidos.length ? resumen(m, division).clasificacion : [];
   const i = tabla.findIndex((x) => x.equipo_id === id), t = tabla[i];
   const jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
   const lado = (x) => ({ id: x, nombre: nombre.get(x).nombre, logo: nombre.get(x).logo ?? null });
   const suyos = m.calendario.flatMap((j) => j.partidos.filter((p) => p.local === id || p.visita === id).map((p) => {
     const r = jugado.get(`${j.numero}|${p.local}`);
-    return { jornada: j.numero, fecha: j.fecha, local: lado(p.local), visita: lado(p.visita), marcador: r ? [r.goles_local, r.goles_visita] : null };
+    return { jornada: j.numero, fecha: p.fecha ?? j.fecha, playoff: Boolean(j.playoff), local: lado(p.local), visita: lado(p.visita), marcador: r ? [r.goles_local, r.goles_visita] : null };
   }));
   let acumulado = 0;
-  const evolucion = suyos.filter((p) => p.marcador).map((p) => {
+  const evolucion = suyos.filter((p) => p.marcador && !p.playoff).map((p) => { // el playoff no suma puntos
     const local = p.local.id === id, [gl, gv] = p.marcador, gf = local ? gl : gv, gc = local ? gv : gl;
     acumulado += gf > gc ? 3 : gf === gc ? 1 : 0;
     return { etiqueta: `J${p.jornada}`, fecha: p.fecha, puntos: acumulado, resultado: gf > gc ? 'G' : gf === gc ? 'E' : 'P' };
@@ -207,7 +209,7 @@ exports.tableroEquipo = async (req, res) => {
     const s = m.estadisticas[j.id];
     return { id: j.id, nombre: j.nombre, posicion: j.posicion, cantera: j.cantera?.estrellas ?? null, pj: s.pj, minutos: s.minutos, goles: s.goles, asistencias: s.asistencias, amarillas: s.amarillas, rojas: s.rojas };
   }).sort((a, b) => b.goles - a.goles || b.minutos - a.minutos);
-  res.json({ ...comun, etiqueta: `Temporada simulada ${Sim.anioDe(e.temporada)} · jornada ${e.jornada} de ${m.calendario.length}`, participa: true, temporada: e.temporada,
+  res.json({ ...comun, etiqueta: `Temporada simulada ${Sim.anioDe(e.temporada)} · ${division === 'primera' ? 'Primera' : 'Máxima'} · jornada ${e.jornada} de ${m.calendario.length}`, participa: true, temporada: e.temporada, division,
     resumen: t ? { posicion: i + 1, de: tabla.length, pts: t.pts, pj: t.pj, g: t.g, e: t.e, p: t.p, gf: t.gf, gc: t.gc } : null,
     ultimo: suyos.filter((p) => p.marcador).at(-1) ?? null, proximo: suyos.find((p) => !p.marcador) ?? null,
     evolucion, jugadores, activos: jugadores.length });

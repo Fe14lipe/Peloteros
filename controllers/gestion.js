@@ -163,7 +163,7 @@ exports.parametros = async (req, res) => {
   res.json({ ok: true });
 };
 
-// --- Datos oficiales: equipos y plantillas de Máxima. Cada cambio queda en la auditoría con el antes y el después. ---
+// --- Datos oficiales: equipos y plantillas de Máxima y Primera. Cada cambio queda en la auditoría con el antes y el después. ---
 const Datos = require('../models/datos');
 const { edadEn } = require('../services/edad');
 const POSICIONES = ['POR', 'DEF', 'MED', 'DEL', 'DFC', 'LD', 'LI', 'MCD', 'MC', 'MCO', 'ED', 'EI', 'DC']; // las mismas que admite la base
@@ -187,7 +187,7 @@ function validarJugador(b) {
 }
 async function equipoDeMaxima(res, id) {
   if (await Datos.equipo(id)) return true;
-  res.status(400).json({ error: 'El equipo no pertenece a Máxima' });
+  res.status(400).json({ error: 'El equipo no pertenece a la liga barrial' });
   return false;
 }
 
@@ -239,9 +239,9 @@ exports.archivarJugador = async (req, res) => {
 // --- Panel de control y modo carrera ---
 exports.tablero = async (req, res) => {
   const [t, e, cantera] = await Promise.all([Datos.tablero(), Sim.cargar(), Sim.cantera(true)]);
-  const tabla = require('../services/simulador').resumen(e.mundo).clasificacion;
+  const lider = (d) => (e.jornada ? resumen(e.mundo, d).clasificacion[0] ?? null : null);
   res.json({ ...t, en_vivo: require('../services/eventos').conectados(),
-    simulacion: { temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: e.mundo.calendario.length, lider: e.jornada ? tabla[0] : null },
+    simulacion: { temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: e.mundo.calendario.length, lider: lider('maxima'), lider_primera: lider('primera') },
     cantera: { total: cantera.length, por_estrellas: [1, 2, 3, 4, 5].map((s) => cantera.filter((c) => c.estrellas === s).length), jugadores: cantera } });
 };
 // Plan de avance hasta un año: se muestra antes de confirmar
@@ -262,6 +262,11 @@ exports.progreso = (req, res) => res.json(Sim.progreso());
 
 // --- Calendario de la temporada simulada (administración): todos los equipos y partidos ---
 const nombres = (m) => ({ equipo: new Map(m.equipos.map((x) => [x.id, x])), jugador: new Map(m.jugadores.map((j) => [j.id, j.nombre])) });
+// Un lado del partido; en el playoff aún sin cruces, su descripción ("1.º de Primera")
+const ladoDe = (equipo) => (id, desc) => ({ id, nombre: equipo.get(id)?.nombre ?? desc ?? '—', logo: equipo.get(id)?.logo ?? null });
+// Datos comunes de cada partido del calendario: división (Máxima, Primera o playoff), día (sábado o domingo) y serie
+const cruceDe = (j, p) => ({ division: p.division ?? 'maxima', fecha: p.fecha ?? j.fecha, serie: p.serie ?? null, ida: p.ida ?? null });
+const tablas = (m, equipo) => Object.fromEntries(['maxima', 'primera'].map((d) => [d, m.partidos.length ? resumen(m, d).clasificacion.map((x) => ({ ...x, logo: equipo.get(x.equipo_id)?.logo ?? null })) : []]));
 exports.temporadasSim = async (req, res) => res.json([...await Sim.listaTemporadas(), ...(await Sim.programadas()).map(({ temporada, anio, calendario }) =>
   ({ temporada, anio, jornadas: calendario.length, programada: true }))]);
 exports.calendarioSim = async (req, res) => {
@@ -271,26 +276,30 @@ exports.calendarioSim = async (req, res) => {
     const prog = (await Sim.programadas()).find((x) => x.temporada === n);
     if (!prog) return res.status(404).json({ error: 'Esa temporada no existe' });
     const equipo = new Map(actual.mundo.equipos.map((x) => [x.id, x]));
-    const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+    const lado = ladoDe(equipo), div = prog.formato.divisiones ?? { maxima: prog.formato.equipos, primera: [] };
     return res.json({ temporada: n, anio: prog.anio, programada: true, cerrada: false, campeon: null, jornada: 0, total: prog.calendario.length,
-      formato: { fecha_inicio: prog.formato.fechaInicio, vueltas: prog.formato.vueltas, dias_entre_jornadas: prog.formato.diasEntreJornadas, equipos: prog.formato.equipos.length },
-      etiqueta: 'Calendario programado de una temporada futura: se jugará así si no cambias el formato ni los equipos.',
-      equipos: prog.formato.equipos.map(lado), clasificacion: [],
-      jornadas: prog.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => ({ indice: i, local: lado(p.local), visita: lado(p.visita), estado: 'programado', marcador: null })) })) });
+      formato: { fecha_inicio: prog.formato.fechaInicio, vueltas: prog.formato.vueltas, dias_entre_jornadas: prog.formato.diasEntreJornadas, equipos: prog.formato.equipos.length,
+        maxima: div.maxima.length, primera: div.primera.length },
+      etiqueta: 'Calendario programado de una temporada futura: los ascensos y descensos del playoff todavía no se conocen; si cambian, cambian los cruces.',
+      equipos: prog.formato.equipos.map((id) => ({ ...lado(id), division: div.primera.includes(id) ? 'primera' : 'maxima' })), clasificacion: [], clasificaciones: { maxima: [], primera: [] }, playoff: [],
+      jornadas: prog.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, playoff: Boolean(j.playoff), partidos: j.partidos.map((p, i) => ({ indice: i, ...cruceDe(j, p), local: lado(p.local, p.desc_local), visita: lado(p.visita, p.desc_visita), estado: 'programado', marcador: null })) })) });
   }
   if (!t.mundo) return res.json({ temporada: n, anio: t.anio, cerrada: true, campeon: t.campeon, sin_detalle: true });
   const m = t.mundo, { equipo } = nombres(m), jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
-  const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+  const lado = ladoDe(equipo), cl = tablas(m, equipo);
+  const terminada = t.jornada >= m.calendario.length;
   res.json({
     temporada: n, anio: t.anio, actual: n === actual.temporada, cerrada: t.cerrada, campeon: t.campeon, jornada: t.jornada, total: m.calendario.length,
-    formato: { fecha_inicio: m.fechaInicio, vueltas: m.vueltas ?? (m.idaVuelta === false ? 1 : 2), dias_entre_jornadas: m.diasEntreJornadas ?? 7, equipos: m.equipos.length },
+    campeon_primera: terminada ? cl.primera[0]?.equipo ?? null : null,
+    formato: { fecha_inicio: m.fechaInicio, vueltas: m.vueltas ?? (m.idaVuelta === false ? 1 : 2), dias_entre_jornadas: m.diasEntreJornadas ?? 7, equipos: m.equipos.length,
+      maxima: m.divisiones?.maxima.length ?? m.equipos.length, primera: m.divisiones?.primera.length ?? 0 },
     etiqueta: 'Resultados, eventos y estadísticas generados por el simulador; no corresponden al torneo oficial.',
-    equipos: m.equipos.map(({ id }) => lado(id)),
-    jornadas: m.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => {
-      const r = jugado.get(`${j.numero}|${p.local}`);
-      return { indice: i, local: lado(p.local), visita: lado(p.visita), estado: r ? 'simulado' : 'pendiente', marcador: r ? [r.goles_local, r.goles_visita] : null };
+    equipos: m.equipos.map(({ id, division }) => ({ ...lado(id), division: division ?? 'maxima' })),
+    jornadas: m.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, playoff: Boolean(j.playoff), partidos: j.partidos.map((p, i) => {
+      const r = p.local != null && jugado.get(`${j.numero}|${p.local}`);
+      return { indice: i, ...cruceDe(j, p), local: lado(p.local, p.desc_local), visita: lado(p.visita, p.desc_visita), estado: r ? 'simulado' : 'pendiente', marcador: r ? [r.goles_local, r.goles_visita] : null };
     }) })),
-    clasificacion: m.partidos.length ? resumen(m).clasificacion.map((x) => ({ ...x, logo: equipo.get(x.equipo_id)?.logo ?? null })) : [],
+    clasificacion: cl.maxima, clasificaciones: cl, playoff: Sim.playoffDe(m),
   });
 };
 exports.partidoSim = async (req, res) => {
@@ -303,10 +312,10 @@ exports.partidoSim = async (req, res) => {
   const cruce = t?.mundo?.calendario[jornada - 1]?.partidos[indice];
   if (!cruce) return res.status(404).json({ error: 'Ese partido no existe' });
   const m = t.mundo, { equipo, jugador } = nombres(m), dia = m.calendario[jornada - 1];
-  const p = m.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
-  const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+  const p = cruce.local != null && m.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
+  const lado = ladoDe(equipo);
   res.json({
-    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : t.programada ? 'programado' : 'pendiente', ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
+    temporada: n, anio: t.anio, jornada, ...cruceDe(dia, cruce), playoff: Boolean(dia.playoff), local: lado(cruce.local, cruce.desc_local), visita: lado(cruce.visita, cruce.desc_visita), estado: p ? 'simulado' : t.programada ? 'programado' : 'pendiente', ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
     etiqueta: 'Partido simulado: resultado y eventos generados, no oficiales.',
     marcador: p ? [p.goles_local, p.goles_visita] : null,
     eventos: p ? p.eventos.map((ev) => ({ minuto: ev.minuto, tipo: ev.tipo, equipo: equipo.get(ev.equipo)?.nombre ?? null,

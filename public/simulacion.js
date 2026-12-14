@@ -20,8 +20,8 @@
         <td>${esc(POS[j.posicion] || j.posicion)}</td><td>${num(j.edad)}</td><td>${j.estadisticas.minutos}</td>
         <td>${j.indice == null ? '<span class="sin">Sin índice</span>' : num(j.indice)}${j.estado === 'provisional' ? ' <span class="nota">provisional</span>' : ''}</td><td>${boton(j)}</td></tr>`).join('') || '<tr><td colspan="7" class="sin">Nada que mostrar con este filtro.</td></tr>'}
       </tbody></table>
-      <details><summary>Clasificación del torneo simulado</summary><table><thead><tr><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr></thead><tbody>
-      ${d.clasificacion.map((t) => `<tr><td>${esc(t.equipo)}</td><td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.dg}</td><td>${t.pts}</td></tr>`).join('')}</tbody></table></details>`;
+      ${[['maxima', 'Máxima'], ['primera', 'Primera']].filter(([k]) => d.clasificaciones?.[k]?.length).map(([k, t]) => `<details><summary>Clasificación simulada · ${t}</summary><table><thead><tr><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr></thead><tbody>
+      ${d.clasificaciones[k].map((x) => `<tr><td>${esc(x.equipo)}</td><td>${x.pj}</td><td>${x.g}</td><td>${x.e}</td><td>${x.p}</td><td>${x.dg}</td><td>${x.pts}</td></tr>`).join('')}</tbody></table></details>`).join('')}`;
   }
 
   async function cargar() {

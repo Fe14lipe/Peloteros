@@ -59,10 +59,40 @@ function calendarioLiga(ids, semilla, { vueltas, idaVuelta = true, fechaInicio, 
   return generar(orden, { vueltas, idaVuelta, fechaInicio, diasEntreJornadas });
 }
 
+// Temporada con DOS divisiones (Máxima y Primera) en el mismo fin de semana, y al final el PLAYOFF de ascenso y descenso:
+// 3 series a ida y vuelta, 1.º de Primera vs último de Máxima, 2.º vs penúltimo, 3.º vs antepenúltimo. La ida es en la
+// cancha del equipo de Primera. Los cruces del playoff quedan "por definir" hasta que terminan las dos ligas.
+// Cada jornada es un fin de semana (su fecha es el domingo): los partidos se reparten entre sábado y domingo.
+const SERIES_PLAYOFF = 3;
+const etiquetaPos = (n, div) => `${n}.º de ${div === 'maxima' ? 'Máxima' : 'Primera'}`;
+function calendarioTemporada(divisiones, semilla, formato) {
+  const ligas = Object.entries(divisiones).filter(([, ids]) => ids.length >= 2)
+    // Máxima conserva la semilla de siempre; Primera tiene la suya
+    .map(([div, ids]) => [div, calendarioLiga(ids, div === 'maxima' ? semilla : `${semilla}|${div}`, formato)]);
+  const largo = Math.max(0, ...ligas.map(([, c]) => c.length));
+  const dias = formato.diasEntreJornadas ?? 7;
+  const jornadas = Array.from({ length: largo }, (_, i) => ({ numero: i + 1, fecha: sumarDias(formato.fechaInicio, i * dias),
+    partidos: ligas.flatMap(([div, c]) => (c[i]?.partidos ?? []).map((p) => ({ ...p, division: div }))) }));
+  const nMax = divisiones.maxima?.length ?? 0, series = Math.min(SERIES_PLAYOFF, nMax, divisiones.primera?.length ?? 0);
+  if (series && nMax > series) {
+    for (const ida of [true, false]) {
+      jornadas.push({ numero: jornadas.length + 1, fecha: sumarDias(formato.fechaInicio, jornadas.length * dias), playoff: true,
+        partidos: Array.from({ length: series }, (_, k) => {
+          const pri = etiquetaPos(k + 1, 'primera'), max = etiquetaPos(nMax - k, 'maxima');
+          return { local: null, visita: null, division: 'playoff', serie: k + 1, ida, desc_local: ida ? pri : max, desc_visita: ida ? max : pri };
+        }) });
+    }
+  }
+  for (const j of jornadas) j.partidos.forEach((p, k) => { p.fecha = k % 2 ? j.fecha : sumarDias(j.fecha, -1); }); // sábado o domingo
+  return jornadas;
+}
+
 function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = '2027-01-10', idaVuelta = true, vueltas, diasEntreJornadas = 7 }) {
   if (!Array.isArray(equipos) || equipos.length < 2) throw new Error('Se necesitan al menos 2 equipos');
   const rng = crearRng(`${semilla}|liga`);
-  const nivel = new Map(equipos.map((e) => [e.id, rng.entre(50, 62)]));
+  // Nivel de cada plantilla en el escenario: Primera arranca algo por debajo de Máxima (supuesto del simulador)
+  const nivel = new Map(equipos.map((e) => [e.id, e.division === 'primera' ? rng.entre(44, 56) : rng.entre(50, 62)]));
+  const divisiones = { maxima: equipos.filter((e) => e.division !== 'primera').map((e) => e.id), primera: equipos.filter((e) => e.division === 'primera').map((e) => e.id) };
   const ids = new Set(equipos.map((e) => e.id));
   const js = jugadores.filter((j) => ids.has(j.equipo_id) && PESOS_MEDIA[j.posicion]).map((j) => {
     const r = crearRng(`${semilla}|jugador|${j.id}`);
@@ -75,12 +105,13 @@ function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = 
       interno: { atributos, latente: media(j.posicion, atributos), forma: 50, fatiga: 0, lesion: 0, sancion: 0, amarillas_acum: 0, sintetico: true } };
   });
   return {
-    version: 2, liga: { nombre: 'Liga Deportiva Barrial Pomasqui · Máxima', ficticia: false, atributos: 'sinteticos' }, semilla: String(semilla), fechaInicio, idaVuelta, vueltas: vueltas ?? (idaVuelta ? 2 : 1),
-    equipos: equipos.map((e) => ({ id: e.id, origen_id: e.id, nombre: e.nombre, logo: e.logo ?? null })), jugadores: js,
-    calendario: calendarioLiga(equipos.map((e) => e.id), semilla, { vueltas, idaVuelta, fechaInicio, diasEntreJornadas }),
+    version: 3, liga: { nombre: 'Liga Deportiva Barrial Pomasqui', ficticia: false, atributos: 'sinteticos' }, semilla: String(semilla), fechaInicio, idaVuelta, vueltas: vueltas ?? (idaVuelta ? 2 : 1),
+    equipos: equipos.map((e) => ({ id: e.id, origen_id: e.id, nombre: e.nombre, logo: e.logo ?? null, division: e.division === 'primera' ? 'primera' : 'maxima' })), jugadores: js,
+    divisiones, playoff: [],
+    calendario: calendarioTemporada(divisiones, semilla, { vueltas, idaVuelta, fechaInicio, diasEntreJornadas }),
     jornadaActual: 0, estadisticas: Object.fromEntries(js.map((j) => [j.id, nuevaEstadistica()])),
     jornadasJugadas: {}, partidos: [], historial: [],
   };
 }
 
-module.exports = { crearMundo, crearMundoLiga, calendarioLiga, NOMBRES, APELLIDOS };
+module.exports = { crearMundo, crearMundoLiga, calendarioLiga, calendarioTemporada, NOMBRES, APELLIDOS };

@@ -13,8 +13,9 @@ exports.guardarPreferencias = (usuarioId, { posiciones, edadMin, edadMax, zona }
   [usuarioId, posiciones, edadMin, edadMax, zona]);
 
 exports.equiposConJugadores = () => q(
-  `SELECT e.id, e.nombre, e.logo, (SELECT count(*)::int FROM jugadores j WHERE j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado') AS jugadores
-   FROM equipos e WHERE NOT e.archivado AND EXISTS (SELECT 1 FROM jugadores j WHERE j.equipo_id = e.id AND j.origen <> 'simulado') ORDER BY e.nombre`);
+  `SELECT e.id, e.nombre, e.logo, e.categoria, (SELECT count(*)::int FROM jugadores j WHERE j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado') AS jugadores
+   FROM equipos e WHERE NOT e.archivado AND EXISTS (SELECT 1 FROM jugadores j WHERE j.equipo_id = e.id AND j.origen <> 'simulado')
+   ORDER BY CASE e.categoria WHEN 'maxima' THEN 0 WHEN 'primera' THEN 1 ELSE 2 END, e.nombre`);
 
 const cols = (u) => `j.id, j.nombre, j.posicion, j.edad, j.ritmo, j.tiro, j.pase, j.origen, j.etiqueta_liga, j.revisar, e.id AS equipo_id, e.nombre AS equipo, e.sigla,
   EXISTS (SELECT 1 FROM seguimiento_jugadores s WHERE s.jugador_id = j.id AND s.usuario_id = ${u}) AS siguiendo`;

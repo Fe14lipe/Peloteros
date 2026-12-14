@@ -6,12 +6,12 @@ const uno = async (sql, params) => (await q(sql, params))[0];
 const LIGA = "(SELECT id FROM ligas WHERE nombre = 'Liga Deportiva Barrial Pomasqui')";
 
 // --- Equipos ---
-exports.crearEquipo = ({ nombre, sigla, fundado }) => uno(
-  `INSERT INTO equipos (nombre, sigla, fundado, liga_id) VALUES ($1, $2, $3, ${LIGA}) RETURNING id, nombre, sigla, archivado`, [nombre, sigla, fundado]);
+exports.crearEquipo = ({ nombre, sigla, fundado, categoria }) => uno(
+  `INSERT INTO equipos (nombre, sigla, fundado, liga_id, categoria) VALUES ($1, $2, $3, ${LIGA}, $4) RETURNING id, nombre, sigla, categoria, archivado`, [nombre, sigla, fundado, categoria]);
 exports.archivarEquipo = (id, archivado) => uno(
   `UPDATE equipos SET archivado = $2 WHERE id = $1 AND liga_id = ${LIGA} RETURNING id, nombre, archivado`, [id, archivado]);
 exports.equipo = (id) => uno(
-  `SELECT id, nombre, sigla, logo, archivado, to_char(fundado, 'YYYY') AS fundado FROM equipos WHERE id = $1 AND liga_id = ${LIGA}`, [id]);
+  `SELECT id, nombre, sigla, logo, categoria, archivado, to_char(fundado, 'YYYY') AS fundado FROM equipos WHERE id = $1 AND liga_id = ${LIGA}`, [id]);
 exports.nombreUsado = async (nombre, salvo = 0) => Boolean(await uno('SELECT 1 FROM equipos WHERE lower(nombre) = lower($1) AND id <> $2', [nombre, salvo]));
 
 // --- Canchas. Un partido usa la cancha que eligió la administración (cancha_id) o, si no hay, la que publica la liga (por nombre) ---

@@ -17,6 +17,7 @@ exports.estado = async (req, res) => {
   res.json({
     ...base, jornada: e.jornada, total: e.mundo.calendario.length, fecha: e.mundo.historial.at(-1).fecha,
     clasificacion: resumen(e.mundo).clasificacion,
+    clasificaciones: { maxima: resumen(e.mundo, 'maxima').clasificacion, primera: resumen(e.mundo, 'primera').clasificacion },
     jugadores: todos,
   });
 };

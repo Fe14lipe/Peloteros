@@ -102,6 +102,7 @@
     .equipos button { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--superficie-2); color: var(--texto); border: 1px solid var(--borde); font-weight: 600; min-width: 0; }
     .equipos button span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
     .equipos small { display: block; font-weight: 400; opacity: .8; }
+    .equipos .grupo-equipos { grid-column: 1 / -1; margin: 8px 0 0; font-size: 15px; color: var(--suave); }
     .pt { border-bottom: 1px solid var(--borde); padding: 10px 0; }
     .pt-cruce { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .pt-cruce strong { overflow-wrap: anywhere; }
@@ -294,6 +295,7 @@
   <section class="box" id="bPartidos" data-vista="partidos">
     <h1>Partidos</h1>
     <div class="pt-acc" role="group" aria-label="Competición" style="margin-top:14px"><button class="linea" data-pt-modo="real" aria-pressed="true">Liga real</button><button class="linea" data-pt-modo="sim" aria-pressed="false">Temporada simulada</button></div>
+    <div class="pt-acc" role="group" aria-label="Categoría"><button class="linea" data-pt-cat="maxima" aria-pressed="true">Máxima</button><button class="linea" data-pt-cat="primera" aria-pressed="false">Primera</button></div>
     <div id="ptCuerpo"><p class="nota">Cargando…</p></div>
   </section>
 
@@ -584,9 +586,11 @@
     await router();
     window.addEventListener('hashchange', router);
     if (verificado) {
+      // Equipos agrupados por categoría (Máxima, Primera y, si hay, otros clubes con plantilla cargada): nunca mezclados
       const eq = await api('/api/ojeador/equipos');
-      $('equipo').innerHTML += eq.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
-      $('equiposTiles').innerHTML = eq.map((e) => `<button type="button" data-equipo-tile="${e.id}" aria-pressed="false">${escudo(e.nombre, e.logo)}<span>${esc(e.nombre)}<small>${e.jugadores} jugadores</small></span></button>`).join('');
+      const GRUPOS = [['maxima', 'Máxima'], ['primera', 'Primera'], [null, 'Otros equipos']].map(([k, t]) => [t, eq.filter((e) => (e.categoria ?? null) === k)]).filter(([, l]) => l.length);
+      $('equipo').innerHTML += GRUPOS.map(([t, l]) => `<optgroup label="${t}">${l.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</optgroup>`).join('');
+      $('equiposTiles').innerHTML = GRUPOS.map(([t, l]) => `<h3 class="grupo-equipos">${t}</h3>${l.map((e) => `<button type="button" data-equipo-tile="${e.id}" aria-pressed="false">${escudo(e.nombre, e.logo)}<span>${esc(e.nombre)}<small>${e.jugadores} jugadores</small></span></button>`).join('')}`).join('');
       await Promise.all([window.cargarSimulacion(), buscar(), window.cargarGestion(), window.cargarPanel(), prepararComparador()]);
     }
     await Promise.all([cargarSeguimiento(), window.cargarInicio()]);

@@ -65,16 +65,20 @@
   const equiposCache = { lista: null };
   const equipos = async () => (equiposCache.lista ??= await api('/api/admin/datos/equipos'));
   const refrescarEquipos = () => { equiposCache.lista = null; };
+  // Equipos agrupados por categoría: Máxima y Primera nunca se mezclan en la misma rejilla
+  const CATEGORIAS = [['maxima', 'Máxima'], ['primera', 'Primera']];
+  const tarjetaEq = (e, ruta) => `<a class="tarjeta-eq${e.archivado ? ' archivado' : ''}" href="#${ruta}/${e.id}" data-nombre="${esc(e.nombre.toLowerCase())}">${escudo(e.nombre, e.logo)}<span><strong>${esc(e.nombre)}</strong><small>${e.activos} jugadores${e.archivado ? ' · archivado' : ''}</small></span></a>`;
   const filtroEquipos = (lista, ruta) => `<input class="buscar" id="buscar" type="search" placeholder="Buscar equipo" aria-label="Buscar equipo">`
-    + `<div class="rejilla" id="rejilla" style="margin-top:12px">${lista.map((e) => `<a class="tarjeta-eq${e.archivado ? ' archivado' : ''}" href="#${ruta}/${e.id}" data-nombre="${esc(e.nombre.toLowerCase())}">${escudo(e.nombre, e.logo)}<span><strong>${esc(e.nombre)}</strong><small>${e.activos} jugadores${e.archivado ? ' · archivado' : ''}</small></span></a>`).join('')}</div>`;
+    + CATEGORIAS.map(([k, t]) => [t, lista.filter((e) => (e.categoria ?? 'maxima') === k)]).filter(([, l]) => l.length)
+      .map(([t, l]) => `<h3 class="grupo-cat">${t} <span class="nota">· ${l.filter((e) => !e.archivado).length} equipos</span></h3><div class="rejilla" data-rejilla style="margin-top:8px">${l.map((e) => tarjetaEq(e, ruta)).join('')}</div>`).join('');
   const activarBuscador = () => {
     const b = $('buscar'); if (!b) return;
-    b.oninput = () => { const t = b.value.trim().toLowerCase(); document.querySelectorAll('#rejilla > [data-nombre], #filas > tr[data-nombre]').forEach((x) => { x.hidden = t && !x.dataset.nombre.includes(t); }); };
+    b.oninput = () => { const t = b.value.trim().toLowerCase(); document.querySelectorAll('[data-rejilla] > [data-nombre], #filas > tr[data-nombre]').forEach((x) => { x.hidden = t && !x.dataset.nombre.includes(t); }); };
   };
   const formEquipo = (e) => formulario(e ? `Editar ${e.nombre}` : 'Agregar equipo', [
     { nombre: 'nombre', etiqueta: 'Nombre', valor: e?.nombre, requerido: true, max: 80 },
     { nombre: 'sigla', etiqueta: 'Sigla (2 a 4 letras)', valor: e?.sigla, requerido: true, max: 4 },
-    ...(e ? [] : [{ nombre: 'fundado', etiqueta: 'Fecha de fundación (opcional)', tipo: 'date' }]),
+    ...(e ? [] : [{ nombre: 'categoria', etiqueta: 'Categoría', valor: 'maxima', opciones: CATEGORIAS }, { nombre: 'fundado', etiqueta: 'Fecha de fundación (opcional)', tipo: 'date' }]),
   ], async (d) => { await api(e ? `/api/admin/datos/equipos/${e.id}` : '/api/admin/datos/equipos', d, e ? 'PUT' : 'POST'); refrescarEquipos(); aviso(e ? 'Equipo guardado.' : 'Equipo agregado.', true); });
 
   // --- Gráficos sencillos en SVG (sin librerías) ---
@@ -120,7 +124,7 @@
       const s = d.simulacion, sol = d.solicitudes, abiertas = ['registrada', 'en_gestion', 'visita_coordinada', 'observacion_realizada'].reduce((n, k) => n + (sol[k] ?? 0), 0);
       const acc = (h, ico, t, n) => `<a class="acceso" href="${h}"><span class="ico" aria-hidden="true">${ico}</span>${n != null ? `<b>${n}</b>` : ''}<span>${t}</span></a>`;
       return cabecera('Panel de administración')
-        + `<div class="kpis">${kpi(`${d.real.jugados}/${d.real.partidos}`, 'Liga real', 'partidos con resultado')}${kpi(`${s.jornada}/${s.total}`, `Simulación ${s.anio}`, s.lider ? `Líder: ${esc(s.lider.equipo)}` : 'Sin partidos')}${kpi(d.ojeadores.sin_verificar ?? 0, 'Ojeadores por revisar')}${kpi(abiertas, 'Solicitudes abiertas')}${kpi(d.actividad.errores, 'Errores (24 h)')}</div>`
+        + `<div class="kpis">${kpi(`${d.real.jugados}/${d.real.partidos}`, 'Liga real', 'partidos con resultado')}${kpi(`${s.jornada}/${s.total}`, `Simulación ${s.anio}`, s.lider ? `Máxima: ${esc(s.lider.equipo)}${s.lider_primera ? ` · Primera: ${esc(s.lider_primera.equipo)}` : ''}` : 'Sin partidos')}${kpi(d.ojeadores.sin_verificar ?? 0, 'Ojeadores por revisar')}${kpi(abiertas, 'Solicitudes abiertas')}${kpi(d.actividad.errores, 'Errores (24 h)')}</div>`
         + `<div class="accesos">${acc('#equipos', '🛡', 'Equipos', eq.filter((e) => !e.archivado).length)}${acc('#jugadores', '👟', 'Jugadores', d.real.jugadores)}${acc('#canchas', '📍', 'Canchas')}${acc('#partidos', '▶', 'Partidos y enlaces')}${acc('#temporadas', '🏆', 'Temporadas')}${acc('/admin/calendario', '📅', 'Calendario y simulación')}${acc('#ojeadores', '🔍', 'Ojeadores')}${acc('#solicitudes', '✉', 'Solicitudes', abiertas)}${acc('#auditoria', '🧾', 'Auditoría')}${acc('/admin/gestion', '⚙', 'Control de simulación y cantera')}</div>`;
     },
 

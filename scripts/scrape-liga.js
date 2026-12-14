@@ -3,7 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const BASE = 'https://pomasqui.sadcaftorneos.com/maxima';
+const RAIZ = 'https://pomasqui.sadcaftorneos.com';
+const BASE = `${RAIZ}/maxima`;
 const MESES = { Enero: 1, Febrero: 2, Marzo: 3, Abril: 4, Mayo: 5, Junio: 6, Julio: 7, Agosto: 8, Septiembre: 9, Octubre: 10, Noviembre: 11, Diciembre: 12 };
 
 // HTML -> texto plano separado por "|"
@@ -13,8 +14,8 @@ const texto = (html) => html
   .replace(/&ordm;/g, 'º').replace(/&amp;/g, '&').replace(/&#\d+;/g, '')
   .replace(/\s+/g, ' ').replace(/(\s*\|\s*)+/g, '|');
 
-const bajar = async (p) => {
-  const r = await fetch(`${BASE}/${p}`);
+const bajar = async (p, base = BASE) => {
+  const r = await fetch(`${base}/${p}`);
   if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`);
   return texto(await r.text());
 };
@@ -26,9 +27,10 @@ const LIGAPRO = [['Aucas', 'AUC'], ['Barcelona SC', 'BSC'], ['Delfín SC', 'DEL'
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`; // escapa comillas para SQL
 
 // Tabla de posiciones y goleadores actuales (también lo usa scripts/importar-partidos.js)
-async function leerTablas() {
+async function leerTablas(categoria = 'maxima') {
+  const base = `${RAIZ}/${categoria}`;
   // Posiciones: dos tablas (Segunda y Primera etapa) con 10 columnas numéricas por equipo
-  const pos = await bajar('tabla-posiciones');
+  const pos = await bajar('tabla-posiciones', base);
   const filas = [];
   const ETAPAS = ['Segunda Etapa', 'Primera Etapa', 'Tabla Acumulada'];
   ETAPAS.forEach((etapa, i) => {
@@ -42,7 +44,7 @@ async function leerTablas() {
   });
 
   // Goleadores: "Nº1|Equipo|Cod. 1922|Nombre |*FOR|35|goles"
-  const gol = await bajar('goleadores');
+  const gol = await bajar('goleadores', base);
   const goleadores = [...gol.matchAll(/Nº\d+\|([^|]+)\|Cod\. (\d+)\|([^|]+)\|(?:\*FOR\|)?(\d+)\|goles/g)]
     .map(([, equipo, codigo, nombre, goles]) => ({ equipo, codigo, nombre, goles }));
 

@@ -184,6 +184,8 @@ npm start
 
    | Comando | Qué hace |
    |---|---|
+   | `npm run importar:categoria -- primera` | Importa los equipos y plantillas de **Primera** de la Liga Barrial Pomasqui (sadcaftorneos), con sus escudos en `public/img/logos/`. Repetible: actualiza sin duplicar. |
+   | `npm run importar:partidos -- primera` | Partidos, fichas, tabla y goleadores reales de Primera (sin argumento: Máxima). Cada categoría se reemplaza por separado. |
    | `npm run importar:plantillas` | Descarga de la API pública de ESPN las plantillas reales de la LigaPro de los cinco clubes de los ojeadores (LDU, IDV, Barcelona, Emelec y Aucas), con partidos, titularidades, goles, asistencias, edad y fuente. ESPN no publica minutos: quedan vacíos y el comparador no calcula tasas por 90. Con plantilla real cargada, los referentes ficticios dejan de mostrarse. Admite un año: `npm run importar:plantillas -- 2025`. |
    | `npm run sim:reiniciar` | Deja la temporada simulada en cero: borra temporadas, copas, cantera ficticia, alertas y novedades de la simulación. La liga real no se toca. Solo en la base local. |
    | `npm run sim:reiniciar -- --ojeadores` | Además borra la actividad de prueba de las cinco cuentas de demostración (procesos, notas, comparaciones, costos, seguimientos y solicitudes). Su «Mi búsqueda» se conserva. |
@@ -236,10 +238,14 @@ npm start
 
 ### Calendario y temporadas simuladas (`/admin/calendario`)
 
-- Calendario mensual de la temporada simulada con todos los equipos de Máxima: escudos, local contra visitante, jornadas pendientes (azul),
+- Calendario mensual de la temporada simulada con un selector **Máxima / Primera**: escudos, local contra visitante, jornadas pendientes (azul),
   simuladas (verde) y el día seleccionado (borde lima). Al elegir un día se listan sus partidos; cada partido abre su jornada, fecha, estado,
   resultado y eventos. Se puede consultar cualquier temporada cerrada desde la migración `013`, con su clasificación y su campeón.
-- Cada temporada es un año (la 1 es 2027). **Crear temporada**: fecha de inicio (un domingo de su año), de 1 a 4 vueltas (por defecto 3: 33 jornadas con 12 equipos), todos los domingos o domingo por medio
+- **Dos categorías**: Máxima (12 equipos, 33 jornadas) y Primera (10 equipos, 27 jornadas), 3 vueltas cada una y partidos el sábado y el domingo
+  de cada fin de semana. Al terminar las dos ligas hay un **playoff de ascenso y descenso** a ida y vuelta: 1.º de Primera vs 12.º de Máxima,
+  2.º vs 11.º y 3.º vs 10.º (empate en el global: penales). El ganador de cada serie juega la temporada siguiente en Máxima. Total: 35 fines de semana.
+  Cada temporada cerrada guarda el campeón de cada categoría y las series del playoff.
+- Cada temporada es un año (la 1 es 2027). **Crear temporada**: fecha de inicio (un domingo de su año), de 1 a 4 vueltas (por defecto 3), todos los fines de semana o uno por medio
   y equipos participantes; se valida que la última jornada caiga en el mismo año. Solo se puede crear la siguiente cuando la actual terminó;
   si la actual aún no empieza, se reconfigura.
 - **Avanzar hasta un año** (`GET /api/admin/simulacion/plan?anio=`, `POST /api/admin/simulacion/hasta`): primero muestra qué temporadas y

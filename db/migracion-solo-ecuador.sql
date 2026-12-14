@@ -19,7 +19,7 @@ FROM (VALUES ('Aucas', 'AUC'), ('Barcelona SC', 'BSC'), ('Delfín SC', 'DEL'), (
              ('Mushuc Runa', 'MUS'), ('Orense SC', 'ORE'), ('Técnico Universitario', 'TEC'),
              ('Universidad Católica', 'UCA')) AS v(nombre, sigla),
      ligas l WHERE l.nombre = 'LigaPro'
-ON CONFLICT (nombre) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- 4) Streams: quitar los de ejemplo de otros países y poner unos de Ecuador
 DELETE FROM streams WHERE url IN ('https://stream.example.com/clasico', 'https://stream.example.com/liverpool-city');

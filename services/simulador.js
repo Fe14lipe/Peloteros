@@ -149,11 +149,69 @@ function datosObservables(mundo) {
   });
 }
 
+// ---- Tabla de una división (los mundos antiguos, sin divisiones, son todos de Máxima). El playoff no suma en la tabla.
+const divisionDe = (e) => e.division ?? 'maxima';
+function tabla(mundo, division = 'maxima') {
+  const t = Object.fromEntries(mundo.equipos.filter((e) => divisionDe(e) === division)
+    .map((e) => [e.id, { equipo_id: e.id, equipo: e.nombre, pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0 }]));
+  for (const p of mundo.partidos.filter((x) => (x.division ?? 'maxima') === division)) {
+    for (const [id, gf, gc] of [[p.local, p.goles_local, p.goles_visita], [p.visita, p.goles_visita, p.goles_local]]) {
+      const f = t[id]; if (!f) continue;
+      f.pj++; f.gf += gf; f.gc += gc;
+      if (gf > gc) { f.g++; f.pts += 3; } else if (gf === gc) { f.e++; f.pts += 1; } else f.p++;
+    }
+  }
+  return Object.values(t).map((x) => ({ ...x, dg: x.gf - x.gc }))
+    .sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || a.equipo.localeCompare(b.equipo));
+}
+
+// ---- Playoff: los cruces salen de las tablas finales de las dos divisiones (se definen al llegar a la jornada de ida)
+function resolverPlayoff(mundo) {
+  const max = tabla(mundo, 'maxima'), pri = tabla(mundo, 'primera');
+  for (const j of mundo.calendario.filter((x) => x.playoff)) {
+    for (const p of j.partidos) {
+      const a = pri[p.serie - 1].equipo_id, b = max[max.length - p.serie].equipo_id;
+      Object.assign(p, p.ida ? { local: a, visita: b } : { local: b, visita: a });
+    }
+  }
+}
+// Global de cada serie tras la vuelta; si empatan, penales (5 tiros y muerte súbita, 75 % de acierto)
+function cerrarPlayoff(mundo) {
+  const jugados = mundo.partidos.filter((p) => p.division === 'playoff');
+  const series = [...new Set(jugados.map((p) => p.serie))].sort((a, b) => a - b);
+  mundo.playoff = series.map((s) => {
+    const ida = jugados.find((p) => p.serie === s && p.ida), vuelta = jugados.find((p) => p.serie === s && !p.ida);
+    const primera = ida.local, maxima = ida.visita;
+    const gPri = ida.goles_local + vuelta.goles_visita, gMax = ida.goles_visita + vuelta.goles_local;
+    let penales = null, ganador = gPri > gMax ? primera : gMax > gPri ? maxima : null;
+    if (!ganador) {
+      const rng = crearRng(`${mundo.semilla}|playoff|s${s}|penales`), tiro = () => (rng.siguiente() < 0.75 ? 1 : 0);
+      let a = 0, b = 0;
+      for (let i = 0; i < 5; i++) { a += tiro(); b += tiro(); }
+      for (let i = 0; a === b && i < 30; i++) { a += tiro(); b += tiro(); }
+      if (a === b) a++; // tras 30 rondas de muerte súbita
+      penales = [a, b]; ganador = a > b ? primera : maxima; // [Primera, Máxima]
+    }
+    return { serie: s, primera, maxima, global: [gPri, gMax], penales, ganador, asciende: ganador === primera };
+  });
+}
+// División de cada equipo en la temporada SIGUIENTE: el ganador de cada serie juega en Máxima
+function divisionesSiguientes(mundo) {
+  const d = { maxima: [...(mundo.divisiones?.maxima ?? mundo.equipos.map((e) => e.id))], primera: [...(mundo.divisiones?.primera ?? [])] };
+  for (const s of mundo.playoff ?? []) {
+    if (!s.asciende) continue;
+    d.maxima = d.maxima.filter((id) => id !== s.maxima).concat(s.primera);
+    d.primera = d.primera.filter((id) => id !== s.primera).concat(s.maxima);
+  }
+  return d;
+}
+
 // ---- Una jornada, en el orden definido
 function simularJornada(mundo, n, c = CONFIG) {
   if (!Number.isInteger(n) || n !== mundo.jornadaActual + 1) throw new Error(`La próxima jornada a simular es la ${mundo.jornadaActual + 1}, no la ${n}`);
   const jornada = mundo.calendario[n - 1];
   if (!jornada) throw new Error('La temporada ya terminó');
+  if (jornada.playoff && jornada.partidos.some((p) => p.local == null)) resolverPlayoff(mundo);
   const porId = new Map(mundo.jugadores.map((j) => [j.id, j]));
   const plantilla = (eid) => mundo.jugadores.filter((j) => j.equipo_id === eid);
 
@@ -164,7 +222,7 @@ function simularJornada(mundo, n, c = CONFIG) {
   const partidos = jornada.partidos.map((p, i) => {
     const rng = crearRng(`${mundo.semilla}|j${n}|p${i}`);
     const r = simularPartido({ id: p.local, jugadores: plantilla(p.local) }, { id: p.visita, jugadores: plantilla(p.visita) }, rng, c);
-    return { ...r, jornada: n, fecha: jornada.fecha, estado: 'jugado' };
+    return { ...r, jornada: n, fecha: p.fecha ?? jornada.fecha, division: p.division ?? 'maxima', ...(p.serie ? { serie: p.serie, ida: p.ida } : {}), estado: 'jugado' };
   });
 
   // 5. Estadísticas acumuladas
@@ -200,6 +258,7 @@ function simularJornada(mundo, n, c = CONFIG) {
 
   mundo.partidos.push(...partidos);
   mundo.jornadaActual = n;
+  if (jornada.playoff && jornada.partidos.every((p) => !p.ida)) cerrarPlayoff(mundo);
 
   // 7. Evaluaciones observables (solo estadísticas; sin atributos ocultos) → historial para ver cuándo apareció cada promesa
   const evals = talento.evaluar(datosObservables(mundo), { fecha: jornada.fecha });
@@ -214,22 +273,17 @@ function simularTemporada(mundo, c = CONFIG) {
   return mundo;
 }
 
-function resumen(mundo) {
-  const tabla = Object.fromEntries(mundo.equipos.map((e) => [e.id, { equipo_id: e.id, equipo: e.nombre, pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0 }]));
-  for (const p of mundo.partidos) {
-    for (const [id, gf, gc] of [[p.local, p.goles_local, p.goles_visita], [p.visita, p.goles_visita, p.goles_local]]) {
-      const t = tabla[id]; t.pj++; t.gf += gf; t.gc += gc;
-      if (gf > gc) { t.g++; t.pts += 3; } else if (gf === gc) { t.e++; t.pts += 1; } else t.p++;
-    }
-  }
-  const clasificacion = Object.values(tabla).map((t) => ({ ...t, dg: t.gf - t.gc }))
-    .sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || a.equipo.localeCompare(b.equipo));
-  const top = (campo) => mundo.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, valor: mundo.estadisticas[j.id][campo] }))
+// Resumen de UNA división (por defecto Máxima): tabla, campeón y líderes de sus jugadores
+function resumen(mundo, division = 'maxima') {
+  const clasificacion = tabla(mundo, division);
+  const deLaDivision = new Set(clasificacion.map((t) => t.equipo_id));
+  const jugadores = mundo.jugadores.filter((j) => deLaDivision.has(j.equipo_id));
+  const top = (campo) => jugadores.map((j) => ({ id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, valor: mundo.estadisticas[j.id][campo] }))
     .filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor || a.nombre.localeCompare(b.nombre)).slice(0, 5);
   const ultima = mundo.historial.at(-1);
-  const promesas = ultima ? mundo.jugadores.map((j) => ({ id: j.id, nombre: j.nombre, posicion: j.posicion, ...ultima.evaluaciones[j.id] }))
+  const promesas = ultima ? jugadores.map((j) => ({ id: j.id, nombre: j.nombre, posicion: j.posicion, ...ultima.evaluaciones[j.id] }))
     .filter((x) => x.estado === 'consolidada' && x.indice != null).sort((a, b) => b.indice - a.indice).slice(0, 5) : [];
   return { campeon: clasificacion[0], clasificacion, goleadores: top('goles'), asistentes: top('asistencias'), amarillas: top('amarillas'), rojas: top('rojas'), promesas };
 }
 
-module.exports = { CONFIG, simularPartido, simularJornada, simularTemporada, datosObservables, resumen, alinear, nuevaEstadistica };
+module.exports = { CONFIG, simularPartido, simularJornada, simularTemporada, datosObservables, resumen, tabla, divisionesSiguientes, alinear, nuevaEstadistica };

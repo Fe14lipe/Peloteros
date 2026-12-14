@@ -21,10 +21,12 @@ const ficha = (j, e = edadHoy(j)) => ({
   origen: j.origen === 'importado' ? 'Nómina de la liga' : j.origen === 'demostracion' ? 'Datos de demostración' : 'Registrado por la administración',
 });
 
+const CATEGORIAS = [{ id: 'maxima', nombre: 'Máxima' }, { id: 'primera', nombre: 'Primera' }];
 exports.torneo = async (req, res) => {
   const [equipos, posiciones, goleadores, partidos, totales] = await Promise.all([Publico.equipos(), Liga.posiciones('Segunda Etapa'), Liga.goleadores(), Publico.partidos(), Publico.totales()]);
-  res.json({ liga: 'Liga Deportiva Barrial Pomasqui', categoria: 'Máxima', etapa: 'Segunda Etapa', canal: config.canalYoutube, equipos, posiciones, partidos, totales,
-    goleadores: goleadores.map((g) => ({ nombre: g.nombre, jugador_id: g.jugador_id, equipo: g.equipo, equipo_id: g.equipo_id, logo: g.logo, goles: g.goles })) });
+  // Las dos categorías en una respuesta, cada fila con la suya: el portal muestra una sola a la vez y nunca las mezcla
+  res.json({ liga: 'Liga Deportiva Barrial Pomasqui', categorias: CATEGORIAS, etapa: 'Segunda Etapa', canal: config.canalYoutube, equipos, posiciones, partidos, totales,
+    goleadores: goleadores.map((g) => ({ nombre: g.nombre, jugador_id: g.jugador_id, equipo: g.equipo, equipo_id: g.equipo_id, logo: g.logo, categoria: g.categoria, goles: g.goles })) });
 };
 
 exports.equipo = async (req, res) => {
@@ -57,6 +59,7 @@ exports.simulacion = async (req, res) => {
   const e = await Sim.cargar();
   const base = { etiqueta: config.etiquetaSimulado, liga: config.nombre };
   const m = e.mundo;
+  const division = new Map(m.equipos.map((x) => [x.id, x.division ?? 'maxima']));
   const equipo = new Map(m.equipos.map((x) => [x.id, x.nombre]));
   const logo = new Map(m.equipos.map((x) => [x.id, x.logo ?? null]));
   const jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
@@ -64,18 +67,24 @@ exports.simulacion = async (req, res) => {
   const estadios = await Sim.estadios(m);
   res.json({
     ...base, temporada: e.temporada, anio: Sim.anioDe(e.temporada), jornada: e.jornada, total: m.calendario.length,
-    equipos: m.equipos.map(({ id, nombre, logo: l }) => ({ id, nombre, logo: l ?? null, jugadores: m.jugadores.filter((j) => j.equipo_id === id).length })),
+    // Cada equipo y cada partido con su división en ESTA temporada (Máxima, Primera o playoff); el portal filtra por ella
+    equipos: m.equipos.map(({ id, nombre, logo: l }) => ({ id, nombre, logo: l ?? null, division: division.get(id), jugadores: m.jugadores.filter((j) => j.equipo_id === id).length })),
     // Suspensiones pendientes para la próxima jornada: es un hecho público de la liga simulada
-    sancionados: m.jugadores.filter((j) => j.interno.sancion > 0).map((j) => ({ id: j.id, nombre: j.nombre, equipo: equipo.get(j.equipo_id), logo: logo.get(j.equipo_id), partidos: j.interno.sancion })),
+    sancionados: m.jugadores.filter((j) => j.interno.sancion > 0).map((j) => ({ id: j.id, nombre: j.nombre, equipo: equipo.get(j.equipo_id), logo: logo.get(j.equipo_id), division: division.get(j.equipo_id), partidos: j.interno.sancion })),
     estado: e.jornada === 0 ? 'Por empezar' : e.jornada >= m.calendario.length ? 'Terminada' : 'En curso',
-    calendario: m.calendario.map((j) => ({ jornada: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => {
-      const r = jugado.get(`${j.numero}|${p.local}`);
-      return { indice: i, local_id: p.local, visita_id: p.visita, local: equipo.get(p.local), visita: equipo.get(p.visita), local_logo: logo.get(p.local), visita_logo: logo.get(p.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, demo: demo(e.temporada, j.numero, i), ...Sim.estadioDe(estadios, p.local) };
+    calendario: m.calendario.map((j) => ({ jornada: j.numero, fecha: j.fecha, playoff: Boolean(j.playoff), partidos: j.partidos.map((p, i) => {
+      const r = p.local != null && jugado.get(`${j.numero}|${p.local}`);
+      // Playoff aún sin cruces: "1.º de Primera", "12.º de Máxima"…
+      return { indice: i, division: p.division ?? 'maxima', serie: p.serie ?? null, ida: p.ida ?? null, fecha: p.fecha ?? j.fecha,
+        local_id: p.local, visita_id: p.visita, local: equipo.get(p.local) ?? p.desc_local, visita: equipo.get(p.visita) ?? p.desc_visita,
+        local_logo: logo.get(p.local) ?? null, visita_logo: logo.get(p.visita) ?? null, marcador: r ? [r.goles_local, r.goles_visita] : null, demo: demo(e.temporada, j.numero, i), ...Sim.estadioDe(estadios, p.local) };
     }) })),
     clasificacion: resumen(m).clasificacion.map((t) => ({ ...t, logo: logo.get(t.equipo_id) })),
+    clasificaciones: Object.fromEntries(['maxima', 'primera'].map((d) => [d, resumen(m, d).clasificacion.map((t) => ({ ...t, logo: logo.get(t.equipo_id) }))])),
+    playoff: Sim.playoffDe(m),
     estadisticas: m.jugadores.map((j) => {
       const s = m.estadisticas[j.id];
-      return { id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, equipo: equipo.get(j.equipo_id), logo: logo.get(j.equipo_id), posicion: GRUPO[j.posicion] ?? j.posicion,
+      return { id: j.id, nombre: j.nombre, equipo_id: j.equipo_id, equipo: equipo.get(j.equipo_id), logo: logo.get(j.equipo_id), division: division.get(j.equipo_id), posicion: GRUPO[j.posicion] ?? j.posicion,
         pj: s.pj, minutos: s.minutos, goles: s.goles, asistencias: s.asistencias, amarillas: s.amarillas, rojas: s.rojas,
         // Cantera FICTICIA (juveniles inventados): su edad es del escenario, no de una persona real
         cantera: j.cantera ? { estrellas: j.cantera.estrellas, edad: edadEn(j.nacimiento, hoySim) } : null };
@@ -98,7 +107,7 @@ exports.partido = async (req, res) => {
   const jornada = idValido(req.params.jornada), indice = idValido(req.params.indice);
   const e = await Sim.cargar();
   const cruce = e && jornada && indice !== null && e.mundo.calendario[jornada - 1]?.partidos[indice];
-  const p = cruce && e.mundo.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
+  const p = cruce?.local != null && e.mundo.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
   if (!p) return res.status(404).json({ error: 'Ese partido todavía no se ha jugado' });
   const equipo = new Map(e.mundo.equipos.map((x) => [x.id, x.nombre]));
   const logo = new Map(e.mundo.equipos.map((x) => [x.id, x.logo ?? null]));
@@ -120,9 +129,9 @@ exports.demostracion = async (req, res) => {
   const cruce = temp?.mundo && j && i !== null && temp.mundo.calendario[j - 1]?.partidos[i];
   if (!cruce) return res.status(404).json({ error: 'Ese partido simulado no existe' });
   const m = temp.mundo, eq = new Map(m.equipos.map((x) => [x.id, x]));
-  const r = m.partidos.find((x) => x.jornada === j && x.local === cruce.local);
-  const lado = (id) => ({ nombre: eq.get(id)?.nombre ?? '—', logo: eq.get(id)?.logo ?? null });
-  res.json({ etiqueta: config.etiquetaSimulado, temporada: t, anio: temp.anio, cerrada: temp.cerrada, jornada: j, fecha: m.calendario[j - 1].fecha,
-    local: lado(cruce.local), visita: lado(cruce.visita), marcador: r ? [r.goles_local, r.goles_visita] : null, ruta: demo(t, j, i), ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
+  const r = cruce.local != null && m.partidos.find((x) => x.jornada === j && x.local === cruce.local);
+  const lado = (id, desc) => ({ nombre: eq.get(id)?.nombre ?? desc ?? '—', logo: eq.get(id)?.logo ?? null });
+  res.json({ etiqueta: config.etiquetaSimulado, temporada: t, anio: temp.anio, cerrada: temp.cerrada, jornada: j, fecha: cruce.fecha ?? m.calendario[j - 1].fecha, playoff: Boolean(cruce.serie),
+    local: lado(cruce.local, cruce.desc_local), visita: lado(cruce.visita, cruce.desc_visita), marcador: r ? [r.goles_local, r.goles_visita] : null, ruta: demo(t, j, i), ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
     ficha: r && t === (await Sim.cargar()).temporada ? `/torneo#sim/partido/${j}/${i}` : null });
 };

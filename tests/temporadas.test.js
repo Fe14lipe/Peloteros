@@ -29,7 +29,8 @@ test('cada temporada empieza un domingo de enero distinto y conserva vueltas, d�
   for (const [k, f] of inicios.entries()) { assert.ok(domingo(f), f); assert.strictEqual(f.slice(0, 7), `${anioDe(k + 1)}-01`); }
   assert.strictEqual(formatoPorDefecto(1).vueltas, 3);
   const anterior = { fechaInicio: '2028-01-09', vueltas: 2, diasEntreJornadas: 14, equipos: [{ id: 3 }, { id: 4 }, { id: 5 }] };
-  assert.deepStrictEqual(formatoPorDefecto(3, anterior), { fechaInicio: formatoPorDefecto(3).fechaInicio, vueltas: 2, diasEntreJornadas: 14, equipos: [3, 4, 5] });
+  assert.deepStrictEqual(formatoPorDefecto(3, anterior), { fechaInicio: formatoPorDefecto(3).fechaInicio, vueltas: 2, diasEntreJornadas: 14, equipos: [3, 4, 5],
+    divisiones: { maxima: [3, 4, 5], primera: [] } }); // sin divisiones guardadas: todos en Máxima
   assert.strictEqual(formatoPorDefecto(3, { ...anterior, vueltas: undefined, idaVuelta: false }).vueltas, 1); // temporadas antiguas
 });
 
@@ -64,4 +65,32 @@ test('calendario: cada pareja se cruza una vez por vuelta, nadie juega contra s�
     }
     assert.strictEqual(cruces.size, n * (n - 1)); // ida y vuelta: cada orden local/visita exactamente una vez
   }
+});
+
+test('dos divisiones: 33 + 27 jornadas, sábado y domingo, y playoff de 3 series que decide quién sube y quién baja', () => {
+  const { crearMundoLiga } = require('../services/mundo');
+  const sim = require('../services/simulador');
+  const pos = ['POR', 'DEF', 'DEF', 'DEF', 'DEF', 'MED', 'MED', 'MED', 'MED', 'DEL', 'DEL', 'POR', 'DEF', 'MED', 'DEL'];
+  const equipos = [...Array(22)].map((_, i) => ({ id: i + 1, nombre: `E${i + 1}`, division: i < 12 ? 'maxima' : 'primera' }));
+  const jugadores = equipos.flatMap((e) => pos.map((p, k) => ({ id: e.id * 100 + k, nombre: `J${e.id}-${k}`, posicion: p, equipo_id: e.id })));
+  const m = crearMundoLiga({ equipos, jugadores, semilla: 'prueba', fechaInicio: '2027-01-31', vueltas: 3, diasEntreJornadas: 7 });
+  assert.strictEqual(m.calendario.length, 35); // 33 de Máxima + 2 del playoff (Primera termina en la 27)
+  const dias = new Set(m.calendario.flatMap((j) => j.partidos.map((p) => new Date(`${p.fecha}T00:00:00Z`).getUTCDay())));
+  assert.deepStrictEqual([...dias].sort(), [0, 6]); // solo sábados y domingos
+  assert.ok(m.calendario[33].partidos.every((p) => p.local === null && p.desc_local)); // playoff por definir
+  sim.simularTemporada(m);
+  const max = sim.tabla(m, 'maxima'), pri = sim.tabla(m, 'primera');
+  assert.ok(max.every((t) => t.pj === 33) && pri.every((t) => t.pj === 27)); // el playoff no suma en la tabla
+  assert.strictEqual(m.playoff.length, 3);
+  m.playoff.forEach((s, k) => {
+    assert.strictEqual(s.primera, pri[k].equipo_id);
+    assert.strictEqual(s.maxima, max[11 - k].equipo_id);
+    assert.ok([s.primera, s.maxima].includes(s.ganador));
+    if (s.global[0] === s.global[1]) assert.ok(s.penales && s.penales[0] !== s.penales[1]);
+  });
+  const d = sim.divisionesSiguientes(m);
+  assert.strictEqual(d.maxima.length, 12); assert.strictEqual(d.primera.length, 10);
+  for (const s of m.playoff) assert.ok(d.maxima.includes(s.ganador) && d.primera.includes(s.ganador === s.primera ? s.maxima : s.primera));
+  const goles = m.partidos.reduce((n, p) => n + p.goles_local + p.goles_visita, 0);
+  assert.strictEqual(goles, Object.values(m.estadisticas).reduce((n, x) => n + x.goles + x.autogoles, 0));
 });

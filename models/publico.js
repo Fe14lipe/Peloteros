@@ -8,7 +8,7 @@ const JUGADOR = `SELECT j.id, j.nombre, j.posicion, j.edad, to_char(j.fecha_naci
 
 // Partidos de la liga real (importados). El código de la liga solo sirve para enlazar con la nómina: nunca sale de aquí.
 const PARTIDO = `SELECT p.id, p.etapa, p.numero, to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.hora, coalesce(c.nombre, p.cancha) AS cancha, p.goles_local, p.goles_visita,
-  l.id AS local_id, l.nombre AS local, l.logo AS local_logo, v.id AS visita_id, v.nombre AS visita, v.logo AS visita_logo,
+  l.categoria, l.id AS local_id, l.nombre AS local, l.logo AS local_logo, v.id AS visita_id, v.nombre AS visita, v.logo AS visita_logo,
   (pe.id IS NOT NULL) AS transmision, pe.plataforma, c.descripcion AS cancha_descripcion, CASE WHEN NOT c.archivada THEN c.ubicacion_url END AS ubicacion_url
   FROM liga_partidos p JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id
   LEFT JOIN partido_enlaces pe ON pe.partido_id = p.id AND pe.activo
@@ -21,15 +21,15 @@ exports.participaciones = (partidoId) => q(
    WHERE x.partido_id = $1 ORDER BY x.nombre`, [partidoId]);
 // Totales por jugador según las fichas
 exports.totales = () => q(
-  `SELECT j.id AS jugador_id, max(x.nombre) AS nombre, e.nombre AS equipo, e.logo, count(*)::int AS partidos,
+  `SELECT j.id AS jugador_id, max(x.nombre) AS nombre, e.nombre AS equipo, e.logo, e.categoria, count(*)::int AS partidos,
      sum(x.goles)::int AS goles, sum(x.amarillas)::int AS amarillas, sum(x.rojas)::int AS rojas
    FROM liga_partido_jugadores x JOIN equipos e ON e.id = x.equipo_id
    LEFT JOIN jugadores j ON j.codigo_liga = x.codigo AND j.equipo_id = x.equipo_id
    GROUP BY x.codigo, e.id, j.id`);
 
 exports.equipos = () => q(
-  `SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado'
+  `SELECT e.id, e.nombre, e.sigla, e.logo, e.categoria, to_char(e.fundado, 'YYYY') AS fundado, count(j.id)::int AS jugadores FROM equipos e LEFT JOIN jugadores j ON j.equipo_id = e.id AND NOT j.archivado AND j.origen <> 'simulado'
    WHERE ${LIGA} AND NOT e.archivado GROUP BY e.id ORDER BY e.nombre`);
-exports.equipo = async (id) => (await q(`SELECT e.id, e.nombre, e.sigla, e.logo, to_char(e.fundado, 'YYYY') AS fundado FROM equipos e WHERE ${LIGA} AND e.id = $1`, [id]))[0];
+exports.equipo = async (id) => (await q(`SELECT e.id, e.nombre, e.sigla, e.logo, e.categoria, to_char(e.fundado, 'YYYY') AS fundado FROM equipos e WHERE ${LIGA} AND e.id = $1`, [id]))[0];
 exports.plantilla = (equipoId) => q(`${JUGADOR} AND e.id = $1 AND NOT j.archivado ORDER BY j.nombre`, [equipoId]);
 exports.jugador = async (id) => (await q(`${JUGADOR} AND j.id = $1`, [id]))[0];
