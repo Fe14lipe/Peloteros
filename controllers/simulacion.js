@@ -16,6 +16,7 @@ exports.estado = async (req, res) => {
   const porId = new Map(todos.map((j) => [j.id, j]));
   res.json({
     ...base, jornada: e.jornada, total: e.mundo.calendario.length, fecha: e.mundo.historial.at(-1).fecha,
+    equipos: e.mundo.equipos.map((q) => ({ id: q.id, nombre: q.nombre, logo: q.logo ?? null, division: q.division ?? 'maxima', jugadores: e.mundo.jugadores.filter((j) => j.equipo_id === q.id).length })),
     clasificacion: resumen(e.mundo).clasificacion,
     clasificaciones: { maxima: resumen(e.mundo, 'maxima').clasificacion, primera: resumen(e.mundo, 'primera').clasificacion },
     jugadores: todos,

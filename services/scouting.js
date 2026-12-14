@@ -12,7 +12,7 @@ const evaluacionesActuales = (m) => new Map(talento.evaluar(datosObservables(m),
 
 function ficha(m, datos, ev, equipos) {
   return {
-    id: datos.id, nombre: datos.nombre, posicion: datos.posicion, grupo: ev.grupo, edad: ev.edad, equipo: equipos.get(datos.equipo_id),
+    id: datos.id, nombre: datos.nombre, posicion: datos.posicion, grupo: ev.grupo, edad: ev.edad, equipo: equipos.get(datos.equipo_id), equipo_id: datos.equipo_id, estrellas: datos.estrellas,
     simulado: true, origen_id: datos.id,
     estadisticas: { pj: m.estadisticas[datos.id].pj, minutos: datos.minutos, goles: datos.goles, asistencias: datos.asistencias, amarillas: datos.amarillas, rojas: datos.rojas },
     estado: ev.estado, motivo_estado: ev.motivo_estado, rendimiento: ev.rendimiento, indice: ev.indice,

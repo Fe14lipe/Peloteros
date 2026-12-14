@@ -145,7 +145,7 @@ function datosObservables(mundo) {
     const s = mundo.estadisticas[j.id];
     return { id: j.id, nombre: j.nombre, posicion: j.posicion, nacimiento: j.nacimiento, edad_ref: j.edad_ref ?? null, equipo_id: j.equipo_id,
       minutos: s.minutos, titularidades: s.titularidades, goles: s.goles, asistencias: s.asistencias, amarillas: s.amarillas, rojas: s.rojas,
-      minutos_equipo: (mundo.jornadasJugadas[j.equipo_id] || 0) * 90, atributos: null };
+      minutos_equipo: (mundo.jornadasJugadas[j.equipo_id] || 0) * 90, atributos: null, estrellas: j.cantera?.estrellas ?? null };
   });
 }
 

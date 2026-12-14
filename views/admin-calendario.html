@@ -63,6 +63,13 @@
     .marcador { font-size: 20px; font-weight: 800; min-width: 64px; text-align: center; }
     dialog { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: 14px; width: min(560px, calc(100vw - 24px)); padding: 18px; }
     dialog::backdrop { background: rgba(4, 12, 22, .75); }
+    dialog:has(.camps) { width: min(820px, calc(100vw - 24px)); }
+    .camps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
+    .camp { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--acento); border-radius: 12px; }
+    .camp .escudo, .camp .ini { width: 48px; height: 48px; flex: none; }
+    .camp strong { display: block; font-size: 17px; }
+    .camp .nota { display: block; }
+    .estrellas { color: var(--acento); font-size: 12px; white-space: nowrap; } .estrellas .vacias { opacity: .25; }
     .det-eqs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 14px 0; text-align: center; }
     .det-eqs img, .det-eqs .ini { width: 56px; height: 56px; font-size: 16px; }
     .det-eqs strong { display: block; overflow-wrap: anywhere; margin-top: 6px; }

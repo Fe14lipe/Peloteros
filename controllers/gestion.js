@@ -322,3 +322,24 @@ exports.partidoSim = async (req, res) => {
       jugador: jugador.get(ev.jugador ?? ev.sale) ?? null, asistencia: ev.asistente ? jugador.get(ev.asistente) ?? null : null, entra: ev.entra ? jugador.get(ev.entra) ?? null : null })) : [],
   });
 };
+
+// Resumen de una temporada simulada cerrada: campeón de cada categoría, playoff y jóvenes promesas (solo con edad conocida)
+exports.resumenTemporada = async (req, res) => {
+  const n = Number(req.query.temporada), t = Number.isInteger(n) && await Sim.temporada(n);
+  if (!t) return res.status(404).json({ error: 'Esa temporada no existe' });
+  const fila = (await Sim.listaTemporadas()).find((x) => x.temporada === n);
+  const base = { temporada: n, anio: t.anio, campeon: t.campeon, mejor_promesa: fila?.promesa ?? null };
+  if (!t.mundo) return res.json({ ...base, sin_detalle: true });
+  const m = t.mundo, equipo = new Map(m.equipos.map((e) => [e.id, e]));
+  const campeon = (d) => {
+    const c = m.partidos.length ? resumen(m, d).clasificacion[0] : null;
+    if (!c) return null;
+    const goleador = m.jugadores.filter((j) => j.equipo_id === c.equipo_id).map((j) => ({ nombre: j.nombre, goles: m.estadisticas[j.id].goles }))
+      .sort((a, b) => b.goles - a.goles)[0];
+    return { ...c, logo: equipo.get(c.equipo_id)?.logo ?? null, goleador: goleador?.goles ? goleador : null };
+  };
+  const promesas = require('../services/scouting').jugadores(m).filter((j) => j.indice != null && j.edad != null && j.edad <= 21).slice(0, 12)
+    .map((j) => ({ id: j.id, nombre: j.nombre, posicion: j.posicion, edad: j.edad, estrellas: j.estrellas, indice: j.indice, estado: j.estado,
+      minutos: j.estadisticas.minutos, goles: j.estadisticas.goles, equipo: j.equipo, logo: equipo.get(j.equipo_id)?.logo ?? null, division: equipo.get(j.equipo_id)?.division ?? 'maxima' }));
+  res.json({ ...base, campeones: { maxima: campeon('maxima'), primera: campeon('primera') }, playoff: Sim.playoffDe(m), promesas });
+};

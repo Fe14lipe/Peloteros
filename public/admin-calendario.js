@@ -151,6 +151,28 @@
     $('detalle').showModal();
   }
 
+  // --- Resumen de una temporada cerrada: campeones, playoff y jóvenes promesas, en una ventana ---
+  const POS = { POR: 'Arquero', DEF: 'Defensa', MED: 'Mediocampista', DEL: 'Delantero' };
+  const estrellas = (n) => (n ? `<span class="estrellas" title="Cantera F, ${n} estrellas">${'★'.repeat(n)}<span class="vacias">${'★'.repeat(5 - n)}</span></span>` : '');
+  async function verResumen(n) {
+    const r = await api(`/api/admin/simulacion/resumen?temporada=${n}`);
+    const campeon = (c, t) => (c ? `<div class="camp">${escudo({ nombre: c.equipo, logo: c.logo })}<div><span class="nota">Campeón de ${t}</span><strong>${esc(c.equipo)}</strong>
+      <span class="nota">${c.pts} pts · ${c.g}G ${c.e}E ${c.p}P · ${c.gf} goles a favor, ${c.gc} en contra${c.goleador ? ` · goleador: ${esc(c.goleador.nombre)} (${c.goleador.goles})` : ''}</span></div></div>` : '');
+    $('detTitulo').textContent = `Temporada ${r.temporada} (${r.anio}) · resumen`;
+    $('detCuerpo').innerHTML = (r.sin_detalle ? `<p>Campeón: <strong>${esc(r.campeon)}</strong></p><p class="nota">Esta temporada se cerró antes de guardar su detalle.</p>`
+      : `<div class="camps">${campeon(r.campeones.maxima, 'Máxima')}${campeon(r.campeones.primera, 'Primera')}</div>
+      ${r.playoff.length ? `<h3>Playoff</h3><ul class="eventos">${r.playoff.map((s) => `<li>${esc(s.primera_nombre)} ${s.global[0]}-${s.global[1]} ${esc(s.maxima_nombre)}${s.penales ? ` (pen. ${s.penales[0]}-${s.penales[1]})` : ''} · ${s.asciende ? `sube ${esc(s.primera_nombre)}` : `${esc(s.maxima_nombre)} se mantiene`}</li>`).join('')}</ul>` : ''}
+      <h3>Jóvenes promesas</h3>
+      <p class="nota">Mejor joven promesa: <strong>${r.mejor_promesa ? esc(r.mejor_promesa) : 'vacante'}</strong>. Lista de jugadores de 21 años o menos con índice de promesa, del mayor al menor (actuaciones simuladas).</p>
+      ${r.promesas.length ? `<div class="tabla"><table><thead><tr><th>Jugador</th><th>Equipo</th><th>Pos.</th><th class="n">Edad</th><th class="n">Min.</th><th class="n">Goles</th><th class="n">Índice</th></tr></thead><tbody>${r.promesas.map((p) => `
+        <tr><td>${esc(p.nombre)} ${estrellas(p.estrellas)}</td><td><span class="eqt">${escudo({ nombre: p.equipo, logo: p.logo }, false)}${esc(p.equipo)} <span class="nota">${p.division === 'primera' ? 'Primera' : 'Máxima'}</span></span></td>
+        <td>${POS[p.posicion] ?? esc(p.posicion)}</td><td class="n">${p.edad}</td><td class="n">${p.minutos}</td><td class="n">${p.goles}</td><td class="n"><strong>${String(p.indice).replace('.', ',')}</strong>${p.estado === 'provisional' ? ' <span class="nota">prov.</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="nota">Sin jóvenes promesas con edad conocida en esta temporada.</p>'}
+      <p class="nota">Resultados, eventos y estadísticas generados por el simulador; no corresponden al torneo oficial.</p>`)
+      + `<p><button class="btn btn-2" type="button" data-calendario="${r.temporada}">Ver su calendario</button></p>`;
+    $('detalle').showModal();
+  }
+
   // --- Controles de simulación ---
   const actual = () => temporadas.find((t) => t.en_curso);
   function controles() {
@@ -263,7 +285,8 @@
   });
   $('mesAnt').addEventListener('click', () => moverMes(-1).catch(() => {}));
   $('mesSig').addEventListener('click', () => moverMes(1).catch(() => {}));
-  $('historial').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) { cargarCalendario(Number(b.dataset.ver)).catch(() => {}); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('historial').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ver]'); if (b) verResumen(Number(b.dataset.ver)).catch(() => {}); });
+  $('detCuerpo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-calendario]'); if (b) { $('detalle').close(); cargarCalendario(Number(b.dataset.calendario)).catch(() => {}); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
   const avanzar = (completa) => async () => {
     if (completa && !confirm(`Se simularán las ${datos.total - datos.jornada} jornadas que faltan de la temporada ${datos.temporada}. ¿Continuar?`)) return;
     $('bJornada').disabled = $('bResto').disabled = true;

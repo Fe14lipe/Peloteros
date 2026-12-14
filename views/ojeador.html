@@ -238,10 +238,15 @@
   <section class="box" id="bSim" data-vista="descubrir" hidden>
     <h2>Temporada simulada <span class="demo" title="Simulado" aria-label="Simulado">S</span></h2>
     <p id="simEstado" class="nota"></p>
-    <div class="fila" style="margin-top:10px">
-      <select id="simFiltro" aria-label="Qué jugadores mostrar"><option value="pref">Según mis preferencias</option><option value="sigo">Los que sigo</option><option value="todos">Todos</option></select>
-      <button class="linea" id="simComparar">Comparar dos marcados</button>
-    </div>
+    <div class="equipos" id="simTiles" role="group" aria-label="Ver la plantilla simulada de un equipo"></div>
+    <form class="fila" id="fSimBuscar">
+      <input id="simQ" placeholder="Nombre" maxlength="60" aria-label="Nombre">
+      <select id="simEquipo" aria-label="Equipo"><option value="">Todos los equipos</option></select>
+      <select id="simGrupo" aria-label="Posición"><option value="">Todas las posiciones</option><option value="POR">Arqueros</option><option value="DEF">Defensas</option><option value="MED">Mediocampistas</option><option value="DEL">Delanteros</option></select>
+      <select id="simFiltro" aria-label="Qué jugadores mostrar"><option value="todos">Todos</option><option value="pref">Según mis preferencias</option><option value="sigo">Los que sigo</option><option value="promesas">Jóvenes promesas (21 o menos)</option></select>
+      <button>Buscar</button>
+      <button type="button" class="linea" id="simComparar">Comparar dos marcados</button>
+    </form>
     <details class="ayuda"><summary>Ver detalles</summary><ul><li>Equipos y jugadores son los de la liga; partidos, minutos, goles y evaluaciones salen del simulador.</li><li>Los atributos internos son parámetros del escenario, no evaluaciones reales de esas personas.</li><li>Sin edad conocida no hay índice de promesa.</li></ul></details>
     <p class="err" id="simError" role="status"></p>
     <div id="simDetalle" class="detalle" hidden></div>

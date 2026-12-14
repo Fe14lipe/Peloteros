@@ -33,6 +33,7 @@ router.get('/admin/simulacion/progreso', admin, G.progreso);
 router.get('/admin/simulacion/temporadas', admin, w(G.temporadasSim));
 router.get('/admin/simulacion/calendario', admin, w(G.calendarioSim));
 router.get('/admin/simulacion/partido', admin, w(G.partidoSim));
+router.get('/admin/simulacion/resumen', admin, w(G.resumenTemporada));
 router.get('/admin/tablero', admin, w(G.tablero));
 router.post('/admin/parametros', admin, w(G.parametros));
 router.get('/admin/datos/equipos', admin, w(G.datosEquipos));
