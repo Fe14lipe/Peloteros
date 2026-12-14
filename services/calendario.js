@@ -6,7 +6,12 @@ const sumarDias = (iso, dias) => {
   return f.toISOString().slice(0, 10);
 };
 
-function generar(equipos, { idaVuelta = true, fechaInicio, diasEntreJornadas = 7 } = {}) {
+// Vueltas: cuántas veces se enfrentan todos contra todos (1 = solo ida, 2 = ida y vuelta, 3…), alternando la localía.
+const vueltasDe = ({ vueltas, idaVuelta = true } = {}) => vueltas ?? (idaVuelta ? 2 : 1);
+
+function generar(equipos, { idaVuelta = true, vueltas, fechaInicio, diasEntreJornadas = 7 } = {}) {
+  const v = vueltasDe({ vueltas, idaVuelta });
+  if (!Number.isInteger(v) || v < 1 || v > 4) throw new Error('Las vueltas deben ser de 1 a 4');
   if (!Array.isArray(equipos) || equipos.length < 2) throw new Error('Se necesitan al menos 2 equipos');
   if (new Set(equipos).size !== equipos.length) throw new Error('Hay equipos repetidos');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fechaInicio))) throw new Error('Falta la fecha de inicio (AAAA-MM-DD)');
@@ -28,12 +33,14 @@ function generar(equipos, { idaVuelta = true, fechaInicio, diasEntreJornadas = 7
     ida.push(partidos);
     rot = [rot[0], rot[n - 1], ...rot.slice(1, n - 1)]; // el primero queda fijo y el resto gira
   }
-  const todas = idaVuelta ? [...ida, ...ida.map((p) => p.map(({ local, visita }) => ({ local: visita, visita: local })))] : ida;
+  const vuelta = ida.map((p) => p.map(({ local, visita }) => ({ local: visita, visita: local })));
+  const todas = Array.from({ length: v }, (_, k) => (k % 2 ? vuelta : ida)).flat();
   return todas.map((partidos, i) => ({ numero: i + 1, fecha: sumarDias(fechaInicio, i * diasEntreJornadas), partidos }));
 }
 
 // Comprobación independiente del calendario (también la usan las pruebas)
-function validar(calendario, equipos, { idaVuelta = true } = {}) {
+function validar(calendario, equipos, { idaVuelta = true, vueltas } = {}) {
+  const v = vueltasDe({ vueltas, idaVuelta });
   const errores = [];
   const vistos = new Map();
   let anterior = '';
@@ -53,10 +60,11 @@ function validar(calendario, equipos, { idaVuelta = true } = {}) {
   }
   for (const a of equipos) for (const b of equipos) {
     if (a === b) continue;
-    const veces = vistos.get(`${a}>${b}`) || 0;
-    if (idaVuelta ? veces !== 1 : veces + (vistos.get(`${b}>${a}`) || 0) !== 1) errores.push(`Cruce incorrecto ${a} vs ${b}: ${veces}`);
+    const veces = vistos.get(`${a}>${b}`) || 0, total = veces + (vistos.get(`${b}>${a}`) || 0);
+    // cada pareja se cruza `v` veces; con un número par de vueltas, la mitad en cada cancha, y con impar, como mucho 1 de diferencia
+    if (total !== v || veces < Math.floor(v / 2) || veces > Math.ceil(v / 2)) errores.push(`Cruce incorrecto ${a} vs ${b}: ${veces}`);
   }
   return errores;
 }
 
-module.exports = { generar, validar, sumarDias };
+module.exports = { generar, validar, sumarDias, vueltasDe };

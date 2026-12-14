@@ -139,7 +139,7 @@ exports.reiniciarSimulacion = async (req, res) => {
   if (ocupado(res)) return;
   const b = req.body, formato = {
     fechaInicio: b.fecha_inicio || undefined,
-    idaVuelta: b.ida_vuelta === undefined ? undefined : b.ida_vuelta === true,
+    vueltas: b.vueltas !== undefined ? Number(b.vueltas) : b.ida_vuelta === undefined ? undefined : (b.ida_vuelta === true ? 2 : 1),
     diasEntreJornadas: b.dias_entre_jornadas === undefined ? undefined : Number(b.dias_entre_jornadas),
     equipos: Array.isArray(b.equipos) ? b.equipos.map(Number) : undefined,
   };
@@ -262,17 +262,28 @@ exports.progreso = (req, res) => res.json(Sim.progreso());
 
 // --- Calendario de la temporada simulada (administración): todos los equipos y partidos ---
 const nombres = (m) => ({ equipo: new Map(m.equipos.map((x) => [x.id, x])), jugador: new Map(m.jugadores.map((j) => [j.id, j.nombre])) });
-exports.temporadasSim = async (req, res) => res.json(await Sim.listaTemporadas());
+exports.temporadasSim = async (req, res) => res.json([...await Sim.listaTemporadas(), ...(await Sim.programadas()).map(({ temporada, anio, calendario }) =>
+  ({ temporada, anio, jornadas: calendario.length, programada: true }))]);
 exports.calendarioSim = async (req, res) => {
   const actual = await Sim.cargar(), n = req.query.temporada ? Number(req.query.temporada) : actual.temporada;
   const t = Number.isInteger(n) && await Sim.temporada(n);
-  if (!t) return res.status(404).json({ error: 'Esa temporada no existe' });
+  if (!t) { // temporada futura: calendario PROGRAMADO, el mismo que se jugará si no cambia el formato ni los equipos
+    const prog = (await Sim.programadas()).find((x) => x.temporada === n);
+    if (!prog) return res.status(404).json({ error: 'Esa temporada no existe' });
+    const equipo = new Map(actual.mundo.equipos.map((x) => [x.id, x]));
+    const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
+    return res.json({ temporada: n, anio: prog.anio, programada: true, cerrada: false, campeon: null, jornada: 0, total: prog.calendario.length,
+      formato: { fecha_inicio: prog.formato.fechaInicio, vueltas: prog.formato.vueltas, dias_entre_jornadas: prog.formato.diasEntreJornadas, equipos: prog.formato.equipos.length },
+      etiqueta: 'Calendario programado de una temporada futura: se jugará así si no cambias el formato ni los equipos.',
+      equipos: prog.formato.equipos.map(lado), clasificacion: [],
+      jornadas: prog.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => ({ indice: i, local: lado(p.local), visita: lado(p.visita), estado: 'programado', marcador: null })) })) });
+  }
   if (!t.mundo) return res.json({ temporada: n, anio: t.anio, cerrada: true, campeon: t.campeon, sin_detalle: true });
   const m = t.mundo, { equipo } = nombres(m), jugado = new Map(m.partidos.map((p) => [`${p.jornada}|${p.local}`, p]));
   const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
   res.json({
     temporada: n, anio: t.anio, actual: n === actual.temporada, cerrada: t.cerrada, campeon: t.campeon, jornada: t.jornada, total: m.calendario.length,
-    formato: { fecha_inicio: m.fechaInicio, ida_vuelta: m.idaVuelta !== false, dias_entre_jornadas: m.diasEntreJornadas ?? 7, equipos: m.equipos.length },
+    formato: { fecha_inicio: m.fechaInicio, vueltas: m.vueltas ?? (m.idaVuelta === false ? 1 : 2), dias_entre_jornadas: m.diasEntreJornadas ?? 7, equipos: m.equipos.length },
     etiqueta: 'Resultados, eventos y estadísticas generados por el simulador; no corresponden al torneo oficial.',
     equipos: m.equipos.map(({ id }) => lado(id)),
     jornadas: m.calendario.map((j) => ({ numero: j.numero, fecha: j.fecha, partidos: j.partidos.map((p, i) => {
@@ -284,14 +295,18 @@ exports.calendarioSim = async (req, res) => {
 };
 exports.partidoSim = async (req, res) => {
   const [n, jornada, indice] = ['temporada', 'jornada', 'indice'].map((k) => Number(req.query[k]));
-  const t = [n, jornada, indice].every(Number.isInteger) && await Sim.temporada(n);
+  let t = [n, jornada, indice].every(Number.isInteger) && await Sim.temporada(n);
+  if (t === null) { // temporada futura: partido del calendario programado
+    const prog = (await Sim.programadas()).find((x) => x.temporada === n);
+    if (prog) t = { anio: prog.anio, programada: true, mundo: { calendario: prog.calendario, partidos: [], jugadores: [], equipos: (await Sim.cargar()).mundo.equipos } };
+  }
   const cruce = t?.mundo?.calendario[jornada - 1]?.partidos[indice];
   if (!cruce) return res.status(404).json({ error: 'Ese partido no existe' });
   const m = t.mundo, { equipo, jugador } = nombres(m), dia = m.calendario[jornada - 1];
   const p = m.partidos.find((x) => x.jornada === jornada && x.local === cruce.local);
   const lado = (id) => ({ id, nombre: equipo.get(id)?.nombre ?? '—', logo: equipo.get(id)?.logo ?? null });
   res.json({
-    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : 'pendiente', ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
+    temporada: n, anio: t.anio, jornada, fecha: dia.fecha, local: lado(cruce.local), visita: lado(cruce.visita), estado: p ? 'simulado' : t.programada ? 'programado' : 'pendiente', ...Sim.estadioDe(await Sim.estadios(m), cruce.local),
     etiqueta: 'Partido simulado: resultado y eventos generados, no oficiales.',
     marcador: p ? [p.goles_local, p.goles_visita] : null,
     eventos: p ? p.eventos.map((ev) => ({ minuto: ev.minuto, tipo: ev.tipo, equipo: equipo.get(ev.equipo)?.nombre ?? null,

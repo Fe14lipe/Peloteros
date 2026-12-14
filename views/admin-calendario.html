@@ -13,6 +13,7 @@
     .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--borde); color: var(--suave); }
     .chip.simulado { background: var(--acento); color: var(--sobre-acento); border-color: var(--acento); }
     .chip.pendiente { color: var(--info); border-color: var(--info); }
+    .chip.programado { color: var(--texto-2, #b8c4d6); border-style: dashed; }
     .aviso-sim { grid-column: 1 / -1; margin: 0; padding: 8px 12px; border: 1px dashed var(--aviso); border-radius: 10px; color: var(--aviso); font-size: 13px; }
     .mesnav { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .mesnav h2 { margin: 0; flex: 1; font-size: 20px; text-transform: capitalize; }
@@ -145,9 +146,9 @@
       <summary><strong>Crear temporada</strong></summary>
       <p class="nota" id="nuevaNota"></p>
       <form id="fNueva">
-        <label class="campo">Fecha de inicio<input type="date" name="fecha_inicio" required></label>
-        <label class="campo">Formato<select name="ida_vuelta"><option value="true">Ida y vuelta</option><option value="false">Solo ida</option></select></label>
-        <label class="campo">Días entre jornadas<input type="number" name="dias" min="1" max="14" value="7" required></label>
+        <label class="campo">Fecha de inicio (domingo)<input type="date" name="fecha_inicio" required></label>
+        <label class="campo">Formato<select name="vueltas"><option value="1">1 vuelta (solo ida)</option><option value="2">2 vueltas (ida y vuelta)</option><option value="3">3 vueltas</option><option value="4">4 vueltas</option></select></label>
+        <label class="campo">Jornadas<select name="dias"><option value="7">Todos los domingos</option><option value="14">Domingo por medio</option></select></label>
         <fieldset class="campo" style="border:0;padding:0;margin-top:12px"><legend>Equipos participantes</legend><div class="equipos-sel" id="equiposSel"></div></fieldset>
         <p class="nota" id="nuevaResumen"></p>
         <button class="btn" id="bNueva">Crear temporada</button>

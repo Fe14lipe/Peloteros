@@ -1,7 +1,8 @@
 // MODEL: temporada simulada con los equipos y plantillas reales de Máxima. El mundo guarda una instantánea (con ids de origen):
 // los datos reales no se modifican. Avanzar es transaccional: dos peticiones a la vez no simulan dos veces la misma jornada.
 const db = require('./db');
-const { crearMundoLiga } = require('../services/mundo');
+const { crearMundoLiga, calendarioLiga } = require('../services/mundo');
+const { crearRng } = require('../services/rng');
 const { simularJornada, resumen } = require('../services/simulador');
 const nov = require('../services/novedades');
 const Alertas = require('./alertas');
@@ -15,18 +16,26 @@ const { sumarDias } = require('../services/calendario');
 const NOMBRE = 'maxima';
 // Año de cada temporada simulada: la 1 se juega en 2027 (su fecha de inicio de siempre), la 2 en 2028…
 const anioDe = (temporada) => 2026 + temporada;
-const inicioDe = (temporada) => `${anioDe(temporada)}-01-10`;
+// Cada temporada empieza un DOMINGO de enero distinto (como la liga barrial): del primer domingo desde el 4 de enero, 0 a 3 semanas después
+const inicioDe = (temporada) => {
+  const d = new Date(Date.UTC(anioDe(temporada), 0, 4));
+  d.setUTCDate(d.getUTCDate() + ((7 - d.getUTCDay()) % 7));
+  return sumarDias(d.toISOString().slice(0, 10), 7 * crearRng(`${temporada}|inicio|maxima`).entero(0, 3));
+};
+exports.inicioDe = inicioDe;
+const esDomingo = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 0;
 exports.anioDe = anioDe;
 
-// --- Formato de una temporada: fecha de inicio (dentro de su año), ida y vuelta, días entre jornadas y equipos ---
-const jornadasDe = (equipos, idaVuelta) => (equipos % 2 ? equipos : equipos - 1) * (idaVuelta ? 2 : 1);
+// --- Formato de una temporada: fecha de inicio (un domingo de su año), vueltas, días entre jornadas y equipos ---
+// `vueltas` admite el formato antiguo (true = ida y vuelta, false = solo ida)
+const jornadasDe = (equipos, vueltas) => (equipos % 2 ? equipos : equipos - 1) * (typeof vueltas === 'number' ? vueltas : vueltas === false ? 1 : 2);
+const VUELTAS = 3; // 12 equipos × 3 vueltas = 33 jornadas, todos contra todos tres veces
 exports.jornadasDe = jornadasDe;
 // La siguiente temporada repite el formato de la anterior, un año después (el 29 de febrero pasa al 28 si hace falta)
 function formatoPorDefecto(temporada, anterior = null) {
-  if (!anterior?.fechaInicio) return { fechaInicio: inicioDe(temporada), idaVuelta: true, diasEntreJornadas: 7, equipos: null };
-  let fecha = `${anioDe(temporada)}${anterior.fechaInicio.slice(4)}`;
-  if (fecha.endsWith('-02-29') && sumarDias(fecha, 0) !== fecha) fecha = fecha.replace('-02-29', '-02-28');
-  return { fechaInicio: fecha, idaVuelta: anterior.idaVuelta !== false, diasEntreJornadas: anterior.diasEntreJornadas ?? 7, equipos: anterior.equipos.map((e) => e.id) };
+  if (!anterior?.fechaInicio) return { fechaInicio: inicioDe(temporada), vueltas: VUELTAS, diasEntreJornadas: 7, equipos: null };
+  return { fechaInicio: inicioDe(temporada), vueltas: anterior.vueltas ?? (anterior.idaVuelta === false ? 1 : 2), diasEntreJornadas: anterior.diasEntreJornadas ?? 7,
+    equipos: anterior.equipos.map((e) => e.id) };
 }
 exports.formatoPorDefecto = formatoPorDefecto;
 // Devuelve el texto del error, o null si el formato es válido
@@ -34,10 +43,11 @@ function validarFormato(f, temporada, disponibles) {
   const anio = anioDe(temporada), equipos = f.equipos ?? disponibles;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.fechaInicio)) || sumarDias(f.fechaInicio, 0) !== f.fechaInicio) return 'Fecha de inicio inválida (AAAA-MM-DD)';
   if (Number(f.fechaInicio.slice(0, 4)) !== anio) return `La temporada ${temporada} corresponde a ${anio}: la fecha de inicio debe estar en ese año`;
-  if (typeof f.idaVuelta !== 'boolean') return 'Indica si es a ida y vuelta';
-  if (!Number.isInteger(f.diasEntreJornadas) || f.diasEntreJornadas < 1 || f.diasEntreJornadas > 14) return 'Los días entre jornadas deben ser de 1 a 14';
+  if (!esDomingo(f.fechaInicio)) return 'La temporada empieza un domingo: elige un domingo como fecha de inicio';
+  if (!Number.isInteger(f.vueltas) || f.vueltas < 1 || f.vueltas > 4) return 'Las vueltas deben ser de 1 a 4';
+  if (![7, 14].includes(f.diasEntreJornadas)) return 'Las jornadas se juegan los domingos: cada 7 o 14 días';
   if (!Array.isArray(equipos) || equipos.length < 2 || new Set(equipos).size !== equipos.length || equipos.some((id) => !disponibles.includes(id))) return 'Elige al menos 2 equipos de Máxima, sin repetir';
-  const fin = sumarDias(f.fechaInicio, (jornadasDe(equipos.length, f.idaVuelta) - 1) * f.diasEntreJornadas);
+  const fin = sumarDias(f.fechaInicio, (jornadasDe(equipos.length, f.vueltas) - 1) * f.diasEntreJornadas);
   if (fin.slice(0, 4) !== String(anio)) return `Con ese formato la última jornada caería el ${fin}: la temporada debe terminar dentro de ${anio}`;
   return null;
 }
@@ -58,7 +68,7 @@ async function mundoNuevo(semilla, temporada, c = db, formato = formatoPorDefect
     `SELECT j.id, j.nombre, j.posicion, j.equipo_id, to_char(k.nacimiento, 'YYYY-MM-DD') AS nacimiento, to_char(j.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
             CASE WHEN k.jugador_id IS NULL THEN j.edad END AS edad, to_char(j.edad_fecha_ref, 'YYYY-MM-DD') AS edad_fecha_ref, k.atributos, k.potencial, k.estrellas, k.temporada_ingreso
      FROM jugadores j LEFT JOIN sim_cantera k ON k.jugador_id = j.id WHERE j.equipo_id = ANY($1) AND NOT j.archivado ORDER BY j.id`, [equipos.map((e) => e.id)]);
-  const m = crearMundoLiga({ equipos, jugadores, semilla, fechaInicio: formato.fechaInicio, idaVuelta: formato.idaVuelta, diasEntreJornadas: formato.diasEntreJornadas });
+  const m = crearMundoLiga({ equipos, jugadores, semilla, fechaInicio: formato.fechaInicio, vueltas: formato.vueltas, diasEntreJornadas: formato.diasEntreJornadas });
   const cantera = new Map(jugadores.filter((j) => j.potencial != null).map((j) => [j.id, j]));
   for (const j of m.jugadores) {
     const k = cantera.get(j.id);
@@ -175,7 +185,7 @@ exports.avanzar = async (desde = null, completa = false) => {
 // La cantera ficticia guarda su temporada, crece en pretemporada, cumple años y llegan juveniles nuevos.
 // Seguimientos, procesos y temporadas cerradas se conservan (ids de origen).
 // Solo si la actual terminó (su resultado ya quedó guardado). Si la actual aún no empieza, se reconfigura esa misma temporada.
-// `pedido`: formato opcional { fechaInicio, idaVuelta, diasEntreJornadas, equipos }; lo que falte se toma de la temporada anterior.
+// `pedido`: formato opcional { fechaInicio, vueltas, diasEntreJornadas, equipos }; lo que falte se toma de la temporada anterior.
 exports.reiniciar = async (pedido = {}) => {
   await exports.cargar();
   const c = await db.connect();
@@ -217,10 +227,10 @@ exports.plan = async (anioObjetivo) => {
   if (!Number.isInteger(anioObjetivo)) return { error: 'Indica el año objetivo' };
   if (anioObjetivo < anio || (terminada && anioObjetivo === anio)) return { error: `La simulación ya llegó a ${anio}${terminada ? ' (terminada)' : ''}: elige un año posterior` };
   if (anioObjetivo > anio + MAX_ANIOS) return { error: `Como máximo ${MAX_ANIOS} años por proceso (hasta ${anio + MAX_ANIOS})` };
-  const formato = formatoPorDefecto(e.temporada + 1, e.mundo), siguientes = jornadasDe(formato.equipos.length, formato.idaVuelta);
+  const formato = formatoPorDefecto(e.temporada + 1, e.mundo), siguientes = jornadasDe(formato.equipos.length, formato.vueltas);
   const temporadas = [];
   if (!terminada) temporadas.push({ temporada: e.temporada, anio, jornadas: total - e.jornada, desde_jornada: e.jornada + 1, nueva: false });
-  for (let a = anio + 1; a <= anioObjetivo; a++) temporadas.push({ temporada: a - 2026, anio: a, jornadas: siguientes, desde_jornada: 1, nueva: true, fecha_inicio: `${a}${formato.fechaInicio.slice(4)}` });
+  for (let a = anio + 1; a <= anioObjetivo; a++) temporadas.push({ temporada: a - 2026, anio: a, jornadas: siguientes, desde_jornada: 1, nueva: true, fecha_inicio: inicioDe(a - 2026) });
   return { actual: { temporada: e.temporada, anio, jornada: e.jornada, total }, objetivo: anioObjetivo, temporadas,
     jornadas: temporadas.reduce((n, t) => n + t.jornadas, 0), equipos: formato.equipos.length };
 };
@@ -272,6 +282,20 @@ exports.listaTemporadas = async () => {
     : [{ temporada: e.temporada, campeon: null, jornadas: e.mundo.calendario.length, jugadas: e.jornada, con_detalle: true, en_curso: true }];
   return [...actual, ...rows].map((t) => ({ ...t, anio: anioDe(t.temporada) }));
 };
+// Calendarios PROGRAMADOS de las próximas temporadas (hasta 2030 o 3 años más), encadenando el formato por defecto
+// desde la temporada actual: mismos equipos, semilla y fechas que usará `reiniciar`, así que coinciden con lo que se jugará.
+const PROGRAMADAS_HASTA = 2030;
+exports.programadas = async () => {
+  const e = await exports.cargar(), lista = [];
+  let anterior = e.mundo;
+  for (let t = e.temporada + 1; anioDe(t) <= Math.max(PROGRAMADAS_HASTA, anioDe(e.temporada) + 3); t++) {
+    const formato = formatoPorDefecto(t, anterior);
+    lista.push({ temporada: t, anio: anioDe(t), formato, calendario: calendarioLiga(formato.equipos, semillaDe(t), formato) });
+    anterior = { ...formato, equipos: formato.equipos.map((id) => ({ id })) };
+  }
+  return lista;
+};
+
 exports.temporada = async (temporada) => {
   const e = await exports.cargar();
   const { rows: [t] } = await db.query('SELECT campeon, mundo FROM sim_temporadas WHERE escenario_id = $1 AND temporada = $2 ORDER BY id DESC LIMIT 1', [e.id, temporada]);

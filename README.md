@@ -239,7 +239,7 @@ npm start
 - Calendario mensual de la temporada simulada con todos los equipos de Máxima: escudos, local contra visitante, jornadas pendientes (azul),
   simuladas (verde) y el día seleccionado (borde lima). Al elegir un día se listan sus partidos; cada partido abre su jornada, fecha, estado,
   resultado y eventos. Se puede consultar cualquier temporada cerrada desde la migración `013`, con su clasificación y su campeón.
-- Cada temporada es un año (la 1 es 2027). **Crear temporada**: fecha de inicio dentro de su año, ida y vuelta o solo ida, días entre jornadas
+- Cada temporada es un año (la 1 es 2027). **Crear temporada**: fecha de inicio (un domingo de su año), de 1 a 4 vueltas (por defecto 3: 33 jornadas con 12 equipos), todos los domingos o domingo por medio
   y equipos participantes; se valida que la última jornada caiga en el mismo año. Solo se puede crear la siguiente cuando la actual terminó;
   si la actual aún no empieza, se reconfigura.
 - **Avanzar hasta un año** (`GET /api/admin/simulacion/plan?anio=`, `POST /api/admin/simulacion/hasta`): primero muestra qué temporadas y

@@ -7,7 +7,7 @@ Código: [`services/simulador.js`](../services/simulador.js), [`mundo.js`](../se
 ## Temporada con los equipos de la liga
 
 - [`crearMundoLiga`](../services/mundo.js) toma una **instantánea** de `equipos` y `jugadores` (con `origen_id`) al crear o reiniciar la temporada: los datos reales no se modifican y los cambios posteriores no alteran una temporada en curso.
-- Empieza en la jornada 0, con todo en cero. El número de jornadas sale de los equipos participantes (todos contra todos, ida y vuelta).
+- Empieza en la jornada 0, con todo en cero. El número de jornadas sale de los equipos participantes (todos contra todos, 3 vueltas por defecto: 33 jornadas con 12 equipos, todos los domingos desde un domingo de enero distinto cada año).
 - Los **atributos internos son sintéticos**: parámetros del escenario generados con la semilla, no evaluaciones reales de esas personas. Nunca se muestran.
 - Sin edad conocida no hay fecha de nacimiento, desarrollo, índice de promesa ni potencial. Esos jugadores solo pueden recibir alertas de **progresión de rendimiento**, y solo si el ojeador los sigue o no filtra por edad. Cada alerta dice «Actuaciones simuladas».
 - El escenario anterior, con equipos ficticios, queda **archivado** (migración `009`) con sus alertas, fuera de la navegación. `crearMundo` sigue existiendo para las pruebas del motor.
@@ -19,7 +19,7 @@ Se usa un generador con semilla ([`rng.js`](../services/rng.js)), nunca `Math.ra
 
 ## Calendario
 
-Todos contra todos, con ida o ida y vuelta, método del círculo. Con número impar de equipos, uno descansa en cada jornada. Se comprueba que nadie juega contra sí mismo, que no hay cruces duplicados, que nadie juega dos veces en una jornada y que la localía queda repartida (diferencia máxima de 1 partido en una sola vuelta). Las fechas salen de la fecha de inicio y los días entre jornadas.
+Todos contra todos, de 1 a 4 vueltas alternando la localía, método del círculo. El orden de los equipos se baraja con la semilla de cada temporada, así cada año cambian los cruces de cada jornada; las próximas temporadas (hasta 2030) se ven en el calendario como *programadas* y se juegan exactamente así si no cambia el formato. Con número impar de equipos, uno descansa en cada jornada. Se comprueba que nadie juega contra sí mismo, que no hay cruces duplicados, que nadie juega dos veces en una jornada y que la localía queda repartida (diferencia máxima de 1 partido en una sola vuelta). Las fechas salen de la fecha de inicio y los días entre jornadas.
 
 ## Atributos y media
 

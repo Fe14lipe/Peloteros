@@ -51,7 +51,15 @@ function crearMundo({ semilla = 'demo', equipos = 8, fechaInicio = '2026-09-05',
 // Solo los atributos internos son sintéticos (parámetros del escenario, generados por semilla): no evalúan a nadie de verdad.
 // Sin edad conocida no hay edad, ni desarrollo, ni potencial latente por encima de su nivel. Con edad real tampoco hay
 // potencial latente: cumplir años no sube sus atributos.
-function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = '2027-01-10', idaVuelta = true, diasEntreJornadas = 7 }) {
+// Calendario de una temporada de la liga simulada: el orden de los equipos se baraja con la semilla de la temporada, así
+// cada temporada tiene otros cruces por jornada y otra localía. Es puro: la vista previa y la temporada real coinciden.
+function calendarioLiga(ids, semilla, { vueltas, idaVuelta = true, fechaInicio, diasEntreJornadas = 7 }) {
+  const rng = crearRng(`${semilla}|calendario`), resto = [...ids].sort((a, b) => a - b), orden = [];
+  while (resto.length) orden.push(resto.splice(rng.entero(0, resto.length - 1), 1)[0]);
+  return generar(orden, { vueltas, idaVuelta, fechaInicio, diasEntreJornadas });
+}
+
+function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = '2027-01-10', idaVuelta = true, vueltas, diasEntreJornadas = 7 }) {
   if (!Array.isArray(equipos) || equipos.length < 2) throw new Error('Se necesitan al menos 2 equipos');
   const rng = crearRng(`${semilla}|liga`);
   const nivel = new Map(equipos.map((e) => [e.id, rng.entre(50, 62)]));
@@ -67,12 +75,12 @@ function crearMundoLiga({ equipos, jugadores, semilla = 'maxima', fechaInicio = 
       interno: { atributos, latente: media(j.posicion, atributos), forma: 50, fatiga: 0, lesion: 0, sancion: 0, amarillas_acum: 0, sintetico: true } };
   });
   return {
-    version: 2, liga: { nombre: 'Liga Deportiva Barrial Pomasqui · Máxima', ficticia: false, atributos: 'sinteticos' }, semilla: String(semilla), fechaInicio, idaVuelta,
+    version: 2, liga: { nombre: 'Liga Deportiva Barrial Pomasqui · Máxima', ficticia: false, atributos: 'sinteticos' }, semilla: String(semilla), fechaInicio, idaVuelta, vueltas: vueltas ?? (idaVuelta ? 2 : 1),
     equipos: equipos.map((e) => ({ id: e.id, origen_id: e.id, nombre: e.nombre, logo: e.logo ?? null })), jugadores: js,
-    calendario: generar(equipos.map((e) => e.id), { idaVuelta, fechaInicio, diasEntreJornadas }),
+    calendario: calendarioLiga(equipos.map((e) => e.id), semilla, { vueltas, idaVuelta, fechaInicio, diasEntreJornadas }),
     jornadaActual: 0, estadisticas: Object.fromEntries(js.map((j) => [j.id, nuevaEstadistica()])),
     jornadasJugadas: {}, partidos: [], historial: [],
   };
 }
 
-module.exports = { crearMundo, crearMundoLiga, NOMBRES, APELLIDOS };
+module.exports = { crearMundo, crearMundoLiga, calendarioLiga, NOMBRES, APELLIDOS };
